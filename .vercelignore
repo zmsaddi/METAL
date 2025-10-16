@@ -1,0 +1,16 @@
+node_modules
+.git
+electron
+*.log
+.env
+.env.local
+*.backup
+*.bak
+release
+out
+dist
+.cache
+.turbo
+coverage
+.nyc_output
+test-results
