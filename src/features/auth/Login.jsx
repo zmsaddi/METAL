@@ -32,12 +32,15 @@ function Login({ onLogin }) {
   const [companyProfile, setCompanyProfile] = useState(null);
 
   useEffect(() => {
-    try {
-      const profile = getCompanyProfile();
-      setCompanyProfile(profile);
-    } catch (e) {
-      console.error('Failed to load company profile:', e);
-    }
+    const loadProfile = async () => {
+      try {
+        const profile = await getCompanyProfile();
+        setCompanyProfile(profile);
+      } catch (e) {
+        console.error('Failed to load company profile:', e);
+      }
+    };
+    loadProfile();
   }, []);
 
   const handleSubmit = async (e) => {
