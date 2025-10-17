@@ -1,15 +1,34 @@
-// src/features/suppliers/SuppliersTab.jsx
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Box, Card, CardContent, Grid, TextField, Button, Typography,
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Alert, Paper, IconButton, Tooltip, InputAdornment, Chip, Divider, Tabs, Tab, MenuItem
+  Box,
+  Card,
+  CardContent,
+  Grid,
+  TextField,
+  Button,
+  Typography,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Paper,
+  IconButton,
+  Tooltip,
+  InputAdornment,
+  Chip,
+  Divider,
+  Tabs,
+  Tab,
+  MenuItem,
+  CircularProgress,
+  Alert,
 } from '@mui/material';
 
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import BusinessIcon from '@mui/icons-material/Business';
-import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import SearchIcon from '@mui/icons-material/Search';
 import ReceiptIcon from '@mui/icons-material/Receipt';
 import PaymentIcon from '@mui/icons-material/Payment';
@@ -20,24 +39,30 @@ import UnifiedFormField from '@shared/components/common/forms/UnifiedFormField';
 import UnifiedFormDialog from '@shared/components/common/forms/UnifiedFormDialog';
 import UnifiedConfirmDialog from '@shared/components/common/dialogs/UnifiedConfirmDialog';
 import { confirmationMessages } from '@shared/theme/designSystem';
-
-import {
-  getSuppliers, addSupplier, updateSupplier,
-  getSupplierBalance, getSupplierStatement,
-  settleSupplierPayment, getPaymentMethodsForUI,
-  getBaseCurrencyInfo, getBatchById
-} from '@services/database';
-import { safeText, safeNotes, safeAddress, safeCompanyName } from '@shared/utils/displayHelpers';
+import { safeNotes, safeCompanyName } from '@shared/utils/displayHelpers';
+import suppliersRepository from '@data/repositories/SuppliersRepository';
+import paymentsRepository from '@data/repositories/PaymentsRepository';
+import batchesRepository from '@data/repositories/BatchesRepository';
+import { useUIStore } from '@state/hooks/useStores';
+import logger from '@services/logger';
 
 const emptyForm = {
   name: '',
   company_name: '',
-  phone1: '',
+  phone: '',
   phone2: '',
   address: '',
   email: '',
   tax_number: '',
-  notes: ''
+  notes: '',
+};
+
+const emptyPayment = {
+  amount: '',
+  payment_date: new Date().toISOString().split('T')[0],
+  payment_method: 'نقدي',
+  reference_number: '',
+  notes: '',
 };
 
 function TabPanel({ children, value, index }) {
@@ -47,10 +72,10 @@ function TabPanel({ children, value, index }) {
 const fmt = (n) => Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 export default function SuppliersTab() {
+  const { showSuccess, showError } = useUIStore();
+
   const [suppliers, setSuppliers] = useState([]);
   const [filter, setFilter] = useState('');
-  const [success, setSuccess] = useState('');
-  const [error, setError] = useState('');
   const [currentTab, setCurrentTab] = useState(0);
 
   // dialog states
@@ -67,56 +92,56 @@ export default function SuppliersTab() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
-  const [paymentData, setPaymentData] = useState({
-    amount: '',
-    payment_date: new Date().toISOString().split('T')[0],
-    payment_method: '',
-    notes: ''
-  });
+  const [paymentData, setPaymentData] = useState(emptyPayment);
 
   const [confirmDialog, setConfirmDialog] = useState({
     open: false,
     type: 'save',
     data: null,
-    action: null
+    action: null,
   });
   const [errors, setErrors] = useState({});
   const [paymentErrors, setPaymentErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
-  const [paymentMethods, setPaymentMethods] = useState([]);
-  const [baseCurrencyInfo, setBaseCurrencyInfo] = useState({ code: 'USD', symbol: '$' });
+  const paymentMethods = [
+    { id: 1, name: 'نقدي' },
+    { id: 2, name: 'بطاقة ائتمان' },
+    { id: 3, name: 'تحويل بنكي' },
+    { id: 4, name: 'شيك' },
+  ];
+
+  const baseCurrencyInfo = { code: 'IQD', symbol: 'د.ع' };
 
   useEffect(() => {
     load();
   }, []);
 
-  const load = () => {
+  const load = async () => {
     try {
-      const list = getSuppliers();
-      const enriched = list.map((s) => ({
-        ...s,
-        balance: Number(getSupplierBalance(s.id)) || 0,
-      }));
-      setSuppliers(enriched);
+      setInitialLoading(true);
+      logger.info('[SuppliersTab] Loading suppliers data');
 
-      const methods = getPaymentMethodsForUI(true);
-      setPaymentMethods(methods);
+      const list = await suppliersRepository.findAll();
+      setSuppliers(list);
 
-      const currInfo = getBaseCurrencyInfo();
-      setBaseCurrencyInfo(currInfo);
-    } catch (e) {
-      setError('فشل تحميل الموردين: ' + (e?.message || String(e)));
+      logger.info('[SuppliersTab] Loaded suppliers', { count: list.length });
+    } catch (error) {
+      logger.error('[SuppliersTab] Error loading suppliers', error);
+      showError('فشل في تحميل بيانات الموردين');
+    } finally {
+      setInitialLoading(false);
     }
   };
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return suppliers;
-    return suppliers.filter(s =>
-      [s.name, s.company_name, s.phone1, s.phone2, s.address, s.email]
+    return suppliers.filter((s) =>
+      [s.name, s.company_name, s.phone, s.phone2, s.address, s.email]
         .filter(Boolean)
-        .some(v => String(v).toLowerCase().includes(q))
+        .some((v) => String(v).toLowerCase().includes(q))
     );
   }, [suppliers, filter]);
 
@@ -131,7 +156,6 @@ export default function SuppliersTab() {
   const openCreate = () => {
     setEditingId(null);
     setForm(emptyForm);
-    setError('');
     setErrors({});
     setOpen(true);
   };
@@ -141,14 +165,13 @@ export default function SuppliersTab() {
     setForm({
       name: s.name || '',
       company_name: s.company_name || '',
-      phone1: s.phone1 || '',
+      phone: s.phone || '',
       phone2: s.phone2 || '',
       address: s.address || '',
       email: s.email || '',
       tax_number: s.tax_number || '',
-      notes: s.notes || ''
+      notes: s.notes || '',
     });
-    setError('');
     setErrors({});
     setOpen(true);
   };
@@ -156,12 +179,11 @@ export default function SuppliersTab() {
   const closeDialog = () => {
     setOpen(false);
     setErrors({});
-    setError('');
   };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setForm(prev => ({ ...prev, [name]: value }));
+    setForm((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) {
       setErrors({ ...errors, [name]: null });
     }
@@ -174,8 +196,8 @@ export default function SuppliersTab() {
       newErrors.name = 'اسم المورد مطلوب';
     }
 
-    if (!form.phone1.trim()) {
-      newErrors.phone1 = 'رقم الهاتف الأول مطلوب';
+    if (!form.phone.trim()) {
+      newErrors.phone = 'رقم الهاتف مطلوب';
     }
 
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
@@ -194,31 +216,30 @@ export default function SuppliersTab() {
 
     setLoading(true);
     try {
-      const payload = {
-        name: form.name.trim(),
-        company_name: form.company_name || null,
-        phone1: form.phone1 || null,
-        phone2: form.phone2 || null,
-        address: form.address || null,
-        email: form.email || null,
-        tax_number: form.tax_number || null,
-        notes: form.notes || null
-      };
+      logger.info('[SuppliersTab] Saving supplier', { isEdit: !!editingId });
 
-      const res = editingId
-        ? updateSupplier(editingId, payload)
-        : addSupplier(payload);
-
-      if (res.success) {
-        setSuccess(editingId ? '✓ تم تحديث المورد بنجاح' : '✓ تم إضافة المورد بنجاح');
-        setTimeout(() => setSuccess(''), 3000);
-        setOpen(false);
-        load();
+      if (editingId) {
+        await suppliersRepository.update(editingId, form);
+        showSuccess('تم تحديث المورد بنجاح');
       } else {
-        setError('فشل الحفظ: ' + res.error);
+        await suppliersRepository.create(form);
+        showSuccess('تم إضافة المورد بنجاح');
       }
-    } catch (err) {
-      setError('حدث خطأ: ' + err.message);
+
+      setOpen(false);
+      await load();
+    } catch (error) {
+      logger.error('[SuppliersTab] Error saving supplier', error);
+      if (error.type === 'VALIDATION_ERROR') {
+        showError(error.message);
+        if (error.details?.errors) {
+          setErrors(error.details.errors);
+        }
+      } else if (error.type === 'BUSINESS_LOGIC_ERROR') {
+        showError(error.message);
+      } else {
+        showError('فشل في حفظ بيانات المورد');
+      }
     } finally {
       setLoading(false);
     }
@@ -228,25 +249,47 @@ export default function SuppliersTab() {
     openConfirm(editingId ? 'update' : 'save', form, handleActualSave);
   };
 
-  const handleOpenStatement = (supplier) => {
+  const handleOpenStatement = async (supplier) => {
     setSelectedSupplier(supplier);
     const today = new Date().toISOString().split('T')[0];
     const firstDayOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-      .toISOString().split('T')[0];
+      .toISOString()
+      .split('T')[0];
     setFromDate(firstDayOfMonth);
     setToDate(today);
-    loadStatement(supplier.id, firstDayOfMonth, today);
+    await loadStatement(supplier.id, firstDayOfMonth, today);
     setOpenStatementDialog(true);
   };
 
-  const loadStatement = (supplierId, from, to) => {
-    const data = getSupplierStatement(supplierId, from || null, to || null);
-    setStatement(data);
+  const loadStatement = async (supplierId, from, to) => {
+    try {
+      const payments = await paymentsRepository.findBySupplier(supplierId);
+      const statementData = payments
+        .filter((p) => {
+          const date = new Date(p.payment_date);
+          const start = from ? new Date(from) : new Date(0);
+          const end = to ? new Date(to) : new Date();
+          return date >= start && date <= end;
+        })
+        .map((p) => ({
+          id: p.id,
+          transaction_date: p.payment_date,
+          transaction_type: p.payment_type === 'outgoing' ? 'payment' : 'purchase',
+          notes: p.notes || '',
+          amount: p.amount,
+          balance_after: 0,
+          reference_id: p.reference_id || null,
+        }));
+      setStatement(statementData);
+    } catch (error) {
+      logger.error('[SuppliersTab] Error loading statement', error);
+      setStatement([]);
+    }
   };
 
-  const handleFilterStatement = () => {
+  const handleFilterStatement = async () => {
     if (selectedSupplier) {
-      loadStatement(selectedSupplier.id, fromDate, toDate);
+      await loadStatement(selectedSupplier.id, fromDate, toDate);
     }
   };
 
@@ -255,10 +298,10 @@ export default function SuppliersTab() {
     setPaymentData({
       amount: '',
       payment_date: new Date().toISOString().split('T')[0],
-      payment_method: paymentMethods[0]?.name || '',
-      notes: ''
+      payment_method: paymentMethods[0]?.name || 'نقدي',
+      reference_number: '',
+      notes: '',
     });
-    setError('');
     setPaymentErrors({});
     setOpenPaymentDialog(true);
   };
@@ -275,6 +318,10 @@ export default function SuppliersTab() {
       newErrors.payment_date = 'تاريخ الدفع مطلوب';
     }
 
+    if (!paymentData.payment_method) {
+      newErrors.payment_method = 'طريقة الدفع مطلوبة';
+    }
+
     setPaymentErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -287,25 +334,38 @@ export default function SuppliersTab() {
 
     setLoading(true);
     try {
-      const amount = parseFloat(paymentData.amount);
-      const result = settleSupplierPayment(
-        selectedSupplier.id,
-        amount,
-        paymentData.payment_date,
-        paymentData.payment_method || paymentMethods[0]?.name || 'Cash',
-        paymentData.notes
-      );
+      logger.info('[SuppliersTab] Recording payment', {
+        supplierId: selectedSupplier.id,
+        amount: paymentData.amount,
+      });
 
-      if (result.success) {
-        setSuccess(`✓ تم تسجيل الدفعة بنجاح. الرصيد الجديد: ${fmt(result.balance)} ${baseCurrencyInfo.symbol}`);
-        setTimeout(() => setSuccess(''), 4000);
-        setOpenPaymentDialog(false);
-        load();
-      } else {
-        setError('فشل تسجيل الدفعة: ' + result.error);
-      }
-    } catch (err) {
-      setError('حدث خطأ: ' + err.message);
+      const amount = parseFloat(paymentData.amount);
+
+      // Create payment record
+      await paymentsRepository.create({
+        supplier_id: selectedSupplier.id,
+        amount: -amount,
+        payment_type: 'outgoing',
+        payment_method: paymentData.payment_method,
+        payment_date: paymentData.payment_date,
+        reference_number: paymentData.reference_number || null,
+        notes: paymentData.notes || null,
+      });
+
+      // Update supplier balance
+      await suppliersRepository.updateBalance(selectedSupplier.id, amount, 'subtract');
+
+      // Get updated balance
+      const updatedSupplier = await suppliersRepository.findById(selectedSupplier.id);
+
+      showSuccess(
+        `تم تسجيل الدفعة بنجاح. الرصيد الجديد: ${fmt(updatedSupplier.balance)} ${baseCurrencyInfo.symbol}`
+      );
+      setOpenPaymentDialog(false);
+      await load();
+    } catch (error) {
+      logger.error('[SuppliersTab] Error recording payment', error);
+      showError('فشل في تسجيل الدفعة');
     } finally {
       setLoading(false);
     }
@@ -323,21 +383,34 @@ export default function SuppliersTab() {
     }
   };
 
-  const handleViewBatch = (batchId) => {
-    const batch = getBatchById(batchId);
-    if (batch) {
-      setSelectedBatch(batch);
-      setOpenBatchDialog(true);
-    } else {
-      setError('لم يتم العثور على الدفعة');
+  const handleViewBatch = async (batchId) => {
+    try {
+      const batch = await batchesRepository.getBatchWithDetails(batchId);
+      if (batch) {
+        setSelectedBatch(batch);
+        setOpenBatchDialog(true);
+      } else {
+        showError('لم يتم العثور على الدفعة');
+      }
+    } catch (error) {
+      logger.error('[SuppliersTab] Error loading batch', error);
+      showError('فشل في تحميل تفاصيل الدفعة');
     }
   };
 
   const getBalanceColor = (balance) => {
-    if (balance > 0) return 'error';  // We owe supplier
+    if (balance > 0) return 'error'; // We owe supplier
     if (balance < 0) return 'success'; // Supplier owes us
     return 'default';
   };
+
+  if (initialLoading) {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="60vh">
+        <CircularProgress size={60} />
+      </Box>
+    );
+  }
 
   return (
     <Box>
@@ -349,9 +422,6 @@ export default function SuppliersTab() {
           إدارة بيانات الموردين والحسابات الجارية
         </Typography>
       </Box>
-
-      {success && <Alert severity="success" sx={{ mb: 3, fontSize: '1rem' }}>{success}</Alert>}
-      {error && <Alert severity="error" sx={{ mb: 3, fontSize: '1rem' }} onClose={() => setError('')}>{error}</Alert>}
 
       <Tabs value={currentTab} onChange={(e, v) => setCurrentTab(v)} sx={{ mb: 3 }}>
         <Tab
@@ -367,7 +437,6 @@ export default function SuppliersTab() {
       </Tabs>
 
       <TabPanel value={currentTab} index={0}>
-        {/* Actions & Search */}
         <Card sx={{ borderRadius: 3, mb: 3 }}>
           <CardContent>
             <Grid container spacing={2} alignItems="center">
@@ -401,53 +470,77 @@ export default function SuppliersTab() {
           </CardContent>
         </Card>
 
-        {/* Table */}
         <TableContainer component={Paper} sx={{ borderRadius: 3 }}>
           <Table>
             <TableHead sx={{ bgcolor: 'grey.100' }}>
               <TableRow>
-                <TableCell><Typography fontWeight={700} fontSize="1rem">الاسم</Typography></TableCell>
-                <TableCell><Typography fontWeight={700} fontSize="1rem">الشركة</Typography></TableCell>
-                <TableCell><Typography fontWeight={700} fontSize="1rem">الهاتف</Typography></TableCell>
-                <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الرصيد</Typography></TableCell>
-                <TableCell><Typography fontWeight={700} fontSize="1rem">أضيف بواسطة</Typography></TableCell>
-                <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">إجراءات</Typography></TableCell>
+                <TableCell>
+                  <Typography fontWeight={700} fontSize="1rem">
+                    الاسم
+                  </Typography>
+                </TableCell>
+                <TableCell>
+                  <Typography fontWeight={700} fontSize="1rem">
+                    الشركة
+                  </Typography>
+                </TableCell>
+                <TableCell>
+                  <Typography fontWeight={700} fontSize="1rem">
+                    الهاتف
+                  </Typography>
+                </TableCell>
+                <TableCell align="center">
+                  <Typography fontWeight={700} fontSize="1rem">
+                    الرصيد
+                  </Typography>
+                </TableCell>
+                <TableCell align="center">
+                  <Typography fontWeight={700} fontSize="1rem">
+                    إجراءات
+                  </Typography>
+                </TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} align="center">
-                    <Typography color="text.secondary" py={3} fontSize="1rem">لا توجد بيانات</Typography>
+                  <TableCell colSpan={5} align="center">
+                    <Typography color="text.secondary" py={3} fontSize="1rem">
+                      لا توجد بيانات
+                    </Typography>
                   </TableCell>
                 </TableRow>
               ) : (
                 filtered.map((s) => (
                   <TableRow key={s.id} hover>
                     <TableCell>
-                      <Typography fontWeight={600} fontSize="0.9375rem">{s.name}</Typography>
+                      <Typography fontWeight={600} fontSize="0.9375rem">
+                        {s.name}
+                      </Typography>
                       {s.email && (
-                        <Typography variant="caption" color="text.secondary" fontSize="0.8125rem">{s.email}</Typography>
+                        <Typography variant="caption" color="text.secondary" fontSize="0.8125rem">
+                          {s.email}
+                        </Typography>
                       )}
                     </TableCell>
-                    <TableCell><Typography fontSize="0.9375rem">{safeCompanyName(s.company_name) || '—'}</Typography></TableCell>
+                    <TableCell>
+                      <Typography fontSize="0.9375rem">
+                        {safeCompanyName(s.company_name) || '—'}
+                      </Typography>
+                    </TableCell>
                     <TableCell>
                       <Typography variant="body2" fontSize="0.9375rem">
-                        {s.phone1 || '—'}{s.phone2 ? ` / ${s.phone2}` : ''}
+                        {s.phone || '—'}
+                        {s.phone2 ? ` / ${s.phone2}` : ''}
                       </Typography>
                     </TableCell>
                     <TableCell align="center">
                       <Chip
-                        label={`${fmt(s.balance)} ${baseCurrencyInfo.symbol}`}
-                        color={getBalanceColor(s.balance)}
+                        label={`${fmt(s.balance || 0)} ${baseCurrencyInfo.symbol}`}
+                        color={getBalanceColor(s.balance || 0)}
                         size="small"
                         sx={{ fontWeight: 700, fontSize: '0.875rem' }}
                       />
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" fontSize="0.875rem">
-                        {s.created_by || '---'}
-                      </Typography>
                     </TableCell>
                     <TableCell align="center">
                       <Tooltip title="كشف حساب">
@@ -492,10 +585,12 @@ export default function SuppliersTab() {
                   <Divider sx={{ my: 2 }} />
 
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                    <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">الرصيد الحالي:</Typography>
+                    <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">
+                      الرصيد الحالي:
+                    </Typography>
                     <Chip
-                      label={`${fmt(supplier.balance)} ${baseCurrencyInfo.symbol}`}
-                      color={getBalanceColor(supplier.balance)}
+                      label={`${fmt(supplier.balance || 0)} ${baseCurrencyInfo.symbol}`}
+                      color={getBalanceColor(supplier.balance || 0)}
                       sx={{ fontWeight: 700 }}
                     />
                   </Box>
@@ -567,13 +662,13 @@ export default function SuppliersTab() {
 
           <Grid item xs={12} md={6}>
             <UnifiedFormField
-              label="رقم الهاتف الأول"
-              value={form.phone1}
+              label="رقم الهاتف"
+              value={form.phone}
               onChange={handleChange}
-              name="phone1"
+              name="phone"
               type="tel"
               required
-              error={errors.phone1}
+              error={errors.phone}
             />
           </Grid>
 
@@ -644,7 +739,10 @@ export default function SuppliersTab() {
         loading={loading}
       >
         <Alert severity="info" sx={{ mb: 3, fontSize: '1rem' }}>
-          الرصيد الحالي: <strong>{fmt(selectedSupplier?.balance)} {baseCurrencyInfo.symbol}</strong>
+          الرصيد الحالي:{' '}
+          <strong>
+            {fmt(selectedSupplier?.balance || 0)} {baseCurrencyInfo.symbol}
+          </strong>
         </Alert>
 
         <UnifiedFormField
@@ -655,10 +753,10 @@ export default function SuppliersTab() {
           type="number"
           required
           error={paymentErrors.amount}
-          helperText={`الرصيد الحالي: ${fmt(selectedSupplier?.balance)} ${baseCurrencyInfo.symbol}`}
+          helperText={`الرصيد الحالي: ${fmt(selectedSupplier?.balance || 0)} ${baseCurrencyInfo.symbol}`}
           inputProps={{ step: 0.01, min: 0.01 }}
           InputProps={{
-            endAdornment: <InputAdornment position="end">{baseCurrencyInfo.symbol}</InputAdornment>
+            endAdornment: <InputAdornment position="end">{baseCurrencyInfo.symbol}</InputAdornment>,
           }}
         />
 
@@ -682,6 +780,7 @@ export default function SuppliersTab() {
               name="payment_method"
               select
               required
+              error={paymentErrors.payment_method}
             >
               {paymentMethods.map((method) => (
                 <MenuItem key={method.id} value={method.name}>
@@ -691,6 +790,14 @@ export default function SuppliersTab() {
             </UnifiedFormField>
           </Grid>
         </Grid>
+
+        <UnifiedFormField
+          label="رقم المرجع"
+          value={paymentData.reference_number}
+          onChange={handlePaymentChange}
+          name="reference_number"
+          helperText="اختياري - رقم الشيك، رقم التحويل، إلخ"
+        />
 
         <UnifiedFormField
           label="ملاحظات"
@@ -731,7 +838,7 @@ export default function SuppliersTab() {
       >
         <Box sx={{ mb: 3 }}>
           <Chip
-            label={`الرصيد: ${fmt(selectedSupplier?.balance)} ${baseCurrencyInfo.symbol}`}
+            label={`الرصيد: ${fmt(selectedSupplier?.balance || 0)} ${baseCurrencyInfo.symbol}`}
             color={getBalanceColor(selectedSupplier?.balance || 0)}
             sx={{ fontWeight: 700 }}
           />
@@ -759,12 +866,7 @@ export default function SuppliersTab() {
             />
           </Grid>
           <Grid item xs={12} md={4}>
-            <Button
-              fullWidth
-              variant="contained"
-              size="large"
-              onClick={handleFilterStatement}
-            >
+            <Button fullWidth variant="contained" size="large" onClick={handleFilterStatement}>
               تطبيق الفلتر
             </Button>
           </Grid>
@@ -774,25 +876,48 @@ export default function SuppliersTab() {
           <Table size="small">
             <TableHead sx={{ bgcolor: 'grey.100' }}>
               <TableRow>
-                <TableCell><Typography fontWeight={700} fontSize="1rem">التاريخ</Typography></TableCell>
-                <TableCell><Typography fontWeight={700} fontSize="1rem">النوع</Typography></TableCell>
-                <TableCell><Typography fontWeight={700} fontSize="1rem">الملاحظات</Typography></TableCell>
-                <TableCell align="right"><Typography fontWeight={700} fontSize="1rem">المبلغ</Typography></TableCell>
-                <TableCell align="right"><Typography fontWeight={700} fontSize="1rem">الرصيد</Typography></TableCell>
-                <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">إجراءات</Typography></TableCell>
+                <TableCell>
+                  <Typography fontWeight={700} fontSize="1rem">
+                    التاريخ
+                  </Typography>
+                </TableCell>
+                <TableCell>
+                  <Typography fontWeight={700} fontSize="1rem">
+                    النوع
+                  </Typography>
+                </TableCell>
+                <TableCell>
+                  <Typography fontWeight={700} fontSize="1rem">
+                    الملاحظات
+                  </Typography>
+                </TableCell>
+                <TableCell align="right">
+                  <Typography fontWeight={700} fontSize="1rem">
+                    المبلغ
+                  </Typography>
+                </TableCell>
+                <TableCell align="center">
+                  <Typography fontWeight={700} fontSize="1rem">
+                    إجراءات
+                  </Typography>
+                </TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {statement.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} align="center">
-                    <Typography color="text.secondary" py={2} fontSize="1rem">لا توجد حركات</Typography>
+                  <TableCell colSpan={5} align="center">
+                    <Typography color="text.secondary" py={2} fontSize="1rem">
+                      لا توجد حركات
+                    </Typography>
                   </TableCell>
                 </TableRow>
               ) : (
                 statement.map((trans) => (
                   <TableRow key={trans.id} hover>
-                    <TableCell><Typography fontSize="0.9375rem">{trans.transaction_date}</Typography></TableCell>
+                    <TableCell>
+                      <Typography fontSize="0.9375rem">{trans.transaction_date}</Typography>
+                    </TableCell>
                     <TableCell>
                       <Chip
                         label={trans.transaction_type === 'purchase' ? 'مشتريات' : 'دفعة'}
@@ -801,9 +926,7 @@ export default function SuppliersTab() {
                       />
                     </TableCell>
                     <TableCell>
-                      <Typography fontSize="0.9375rem">
-                        {safeNotes(trans.notes) || '---'}
-                      </Typography>
+                      <Typography fontSize="0.9375rem">{safeNotes(trans.notes) || '---'}</Typography>
                     </TableCell>
                     <TableCell align="right">
                       <Typography
@@ -811,12 +934,8 @@ export default function SuppliersTab() {
                         fontWeight={600}
                         fontSize="0.9375rem"
                       >
-                        {trans.amount > 0 ? '+' : ''}{fmt(trans.amount)} {baseCurrencyInfo.symbol}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography fontWeight={600} fontSize="0.9375rem">
-                        {fmt(trans.balance_after)} {baseCurrencyInfo.symbol}
+                        {trans.amount > 0 ? '+' : ''}
+                        {fmt(trans.amount)} {baseCurrencyInfo.symbol}
                       </Typography>
                     </TableCell>
                     <TableCell align="center">
@@ -853,62 +972,55 @@ export default function SuppliersTab() {
         {selectedBatch && (
           <Grid container spacing={2}>
             <Grid item xs={6}>
-              <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">الصفيحة:</Typography>
+              <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">
+                نوع المعدن:
+              </Typography>
               <Typography variant="body1" fontWeight={600} fontSize="1.0625rem">
-                {selectedBatch.sheet_code || 'غير محدد'}
+                {selectedBatch.metal_type?.name || 'غير محدد'}
               </Typography>
             </Grid>
             <Grid item xs={6}>
-              <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">التاريخ:</Typography>
+              <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">
+                التاريخ:
+              </Typography>
               <Typography variant="body1" fontWeight={600} fontSize="1.0625rem">
-                {selectedBatch.received_date}
+                {selectedBatch.purchase_date}
               </Typography>
             </Grid>
 
-            <Grid item xs={12}><Divider /></Grid>
-
-            <Grid item xs={6}>
-              <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">الكمية الأصلية:</Typography>
-              <Typography variant="body1" fontWeight={600} fontSize="1.0625rem">
-                {selectedBatch.quantity_original}
-              </Typography>
-            </Grid>
-            <Grid item xs={6}>
-              <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">المتبقي:</Typography>
-              <Typography variant="body1" fontWeight={600} fontSize="1.0625rem">
-                {selectedBatch.quantity_remaining}
-              </Typography>
+            <Grid item xs={12}>
+              <Divider />
             </Grid>
 
             <Grid item xs={6}>
-              <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">السعر/كغ:</Typography>
+              <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">
+                الوزن الكلي:
+              </Typography>
               <Typography variant="body1" fontWeight={600} fontSize="1.0625rem">
-                {selectedBatch.price_per_kg ? `${fmt(selectedBatch.price_per_kg)} ${baseCurrencyInfo.symbol}` : '---'}
+                {selectedBatch.total_weight} كغ
               </Typography>
             </Grid>
             <Grid item xs={6}>
-              <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">التكلفة الكلية:</Typography>
+              <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">
+                السعر الكلي:
+              </Typography>
               <Typography variant="body1" fontWeight={600} fontSize="1.0625rem">
-                {selectedBatch.total_cost ? `${fmt(selectedBatch.total_cost)} ${baseCurrencyInfo.symbol}` : '---'}
+                {fmt(selectedBatch.total_price)} {baseCurrencyInfo.symbol}
               </Typography>
             </Grid>
-
-            {selectedBatch.storage_location && (
-              <>
-                <Grid item xs={12}><Divider /></Grid>
-                <Grid item xs={12}>
-                  <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">موقع التخزين:</Typography>
-                  <Typography variant="body1" fontSize="1rem">{selectedBatch.storage_location}</Typography>
-                </Grid>
-              </>
-            )}
 
             {selectedBatch.notes && (
               <>
-                <Grid item xs={12}><Divider /></Grid>
                 <Grid item xs={12}>
-                  <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">ملاحظات:</Typography>
-                  <Typography variant="body1" fontSize="1rem">{safeNotes(selectedBatch.notes)}</Typography>
+                  <Divider />
+                </Grid>
+                <Grid item xs={12}>
+                  <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">
+                    ملاحظات:
+                  </Typography>
+                  <Typography variant="body1" fontSize="1rem">
+                    {safeNotes(selectedBatch.notes)}
+                  </Typography>
                 </Grid>
               </>
             )}

@@ -23,6 +23,7 @@ import {
   Tooltip,
   MenuItem,
   Divider,
+  CircularProgress,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
@@ -36,17 +37,12 @@ import UnifiedFormField from '@shared/components/common/forms/UnifiedFormField';
 import UnifiedFormDialog from '@shared/components/common/forms/UnifiedFormDialog';
 import UnifiedConfirmDialog from '@shared/components/common/dialogs/UnifiedConfirmDialog';
 import { confirmationMessages } from '@shared/theme/designSystem';
-import {
-  getCustomers,
-  addCustomer,
-  updateCustomer,
-  getCustomerBalance,
-  getCustomerStatement,
-  settleCustomerPayment,
-  getPaymentMethodsForUI,
-  getBaseCurrencyInfo,
-} from '@services/database';
 import { safeCompanyName, safeNotes } from '@shared/utils/displayHelpers';
+import customersRepository from '@data/repositories/CustomersRepository';
+import paymentsRepository from '@data/repositories/PaymentsRepository';
+import { useUIStore } from '@state/hooks/useStores';
+import logger from '@services/logger';
+import errorHandler from '@services/errorHandler';
 
 const fmt = (value) =>
   Number(value ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -58,7 +54,7 @@ function TabPanel({ children, value, index }) {
 const emptyCustomer = {
   name: '',
   company_name: '',
-  phone1: '',
+  phone: '',
   phone2: '',
   address: '',
   email: '',
@@ -69,11 +65,14 @@ const emptyCustomer = {
 const emptyPayment = {
   amount: '',
   payment_date: new Date().toISOString().split('T')[0],
-  payment_method: '',
+  payment_method: 'نقدي',
+  reference_number: '',
   notes: '',
 };
 
 export default function CustomersTab() {
+  const { showSuccess, showError } = useUIStore();
+
   const [customers, setCustomers] = useState([]);
   const [filteredCustomers, setFilteredCustomers] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -100,17 +99,22 @@ export default function CustomersTab() {
     action: null,
   });
 
-  const [successMessage, setSuccessMessage] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
-  const [paymentMethods, setPaymentMethods] = useState([]);
+  const paymentMethods = [
+    { id: 1, name: 'نقدي', is_active: true },
+    { id: 2, name: 'بطاقة ائتمان', is_active: true },
+    { id: 3, name: 'تحويل بنكي', is_active: true },
+    { id: 4, name: 'شيك', is_active: true },
+  ];
+
   const activePaymentMethods = useMemo(
     () => paymentMethods.filter((method) => method.is_active),
     [paymentMethods],
   );
 
-  const [baseCurrencyInfo, setBaseCurrencyInfo] = useState({ code: 'USD', symbol: '$' });
+  const baseCurrencyInfo = { code: 'IQD', symbol: 'د.ع' };
 
   useEffect(() => {
     loadData();
@@ -127,21 +131,28 @@ export default function CustomersTab() {
         (customer) =>
           (customer.name || '').toLowerCase().includes(term) ||
           (customer.company_name || '').toLowerCase().includes(term) ||
-          (customer.phone1 || '').toLowerCase().includes(term),
+          (customer.phone || '').toLowerCase().includes(term) ||
+          (customer.phone2 || '').toLowerCase().includes(term),
       ),
     );
   }, [searchTerm, customers]);
 
-  const loadData = () => {
-    const list = getCustomers();
-    const enriched = list.map((customer) => ({
-      ...customer,
-      balance: getCustomerBalance(customer.id),
-    }));
-    setCustomers(enriched);
-    setFilteredCustomers(enriched);
-    setPaymentMethods(getPaymentMethodsForUI(true));
-    setBaseCurrencyInfo(getBaseCurrencyInfo());
+  const loadData = async () => {
+    try {
+      setInitialLoading(true);
+      logger.info('[CustomersTab] Loading customers data');
+
+      const list = await customersRepository.findAll();
+      setCustomers(list);
+      setFilteredCustomers(list);
+
+      logger.info('[CustomersTab] Loaded customers', { count: list.length });
+    } catch (error) {
+      logger.error('[CustomersTab] Error loading customers', error);
+      showError('فشل في تحميل بيانات العملاء');
+    } finally {
+      setInitialLoading(false);
+    }
   };
 
   const openConfirm = (type, action) => {
@@ -169,7 +180,7 @@ export default function CustomersTab() {
   const validateCustomer = () => {
     const errors = {};
     if (!customerData.name.trim()) errors.name = 'اسم العميل مطلوب';
-    if (!customerData.phone1.trim()) errors.phone1 = 'رقم الهاتف الأول مطلوب';
+    if (!customerData.phone.trim()) errors.phone = 'رقم الهاتف مطلوب';
     if (
       customerData.email &&
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerData.email.trim())
@@ -185,70 +196,95 @@ export default function CustomersTab() {
     const amount = Number(paymentData.amount);
     if (!Number.isFinite(amount) || amount <= 0) errors.amount = 'المبلغ يجب أن يكون أكبر من صفر';
     if (!paymentData.payment_date) errors.payment_date = 'تاريخ الدفع مطلوب';
+    if (!paymentData.payment_method) errors.payment_method = 'طريقة الدفع مطلوبة';
     setPaymentErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
-  const handleSaveCustomer = () => {
+  const handleSaveCustomer = async () => {
     if (!validateCustomer()) return;
     setLoading(true);
     try {
-      const result = selectedCustomer
-        ? updateCustomer(selectedCustomer.id, customerData)
-        : addCustomer(customerData);
-      if (result.success) {
-        setSuccessMessage(selectedCustomer ? '✓ تم تحديث العميل بنجاح' : '✓ تم إضافة العميل بنجاح');
-        setOpenCustomerDialog(false);
-        setSelectedCustomer(null);
-        setCustomerData(emptyCustomer);
-        loadData();
+      logger.info('[CustomersTab] Saving customer', { isEdit: !!selectedCustomer });
+
+      if (selectedCustomer) {
+        await customersRepository.update(selectedCustomer.id, customerData);
+        showSuccess('تم تحديث العميل بنجاح');
       } else {
-        setErrorMessage(result.error ?? 'فشل حفظ العميل');
+        await customersRepository.create(customerData);
+        showSuccess('تم إضافة العميل بنجاح');
       }
+
+      setOpenCustomerDialog(false);
+      setSelectedCustomer(null);
+      setCustomerData(emptyCustomer);
+      await loadData();
     } catch (error) {
-      setErrorMessage(error.message ?? 'حدث خطأ غير متوقع');
+      logger.error('[CustomersTab] Error saving customer', error);
+      if (error.type === 'VALIDATION_ERROR') {
+        showError(error.message);
+        if (error.details?.errors) {
+          setCustomerErrors(error.details.errors);
+        }
+      } else if (error.type === 'BUSINESS_LOGIC_ERROR') {
+        showError(error.message);
+      } else {
+        showError('فشل في حفظ بيانات العميل');
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSavePayment = () => {
+  const handleSavePayment = async () => {
     if (!selectedCustomer || !validatePayment()) return;
     setLoading(true);
     try {
-      const result = settleCustomerPayment(
+      logger.info('[CustomersTab] Recording payment', {
+        customerId: selectedCustomer.id,
+        amount: paymentData.amount,
+      });
+
+      // Create payment record
+      await paymentsRepository.create({
+        customer_id: selectedCustomer.id,
+        amount: -Number(paymentData.amount),
+        payment_type: 'incoming',
+        payment_method: paymentData.payment_method,
+        payment_date: paymentData.payment_date,
+        reference_number: paymentData.reference_number || null,
+        notes: paymentData.notes || null,
+      });
+
+      // Update customer balance
+      await customersRepository.updateBalance(
         selectedCustomer.id,
         Number(paymentData.amount),
-        paymentData.payment_date,
-        paymentData.payment_method || activePaymentMethods[0]?.name || 'Cash',
-        paymentData.notes,
+        'subtract',
       );
-      if (result.success) {
-        setSuccessMessage(
-          `✓ تم تسجيل الدفعة بنجاح. الرصيد الجديد: ${fmt(result.balance)} ${baseCurrencyInfo.symbol}`,
-        );
-        setOpenPaymentDialog(false);
-        setPaymentData(emptyPayment);
-        loadData();
-      } else {
-        setErrorMessage(result.error ?? 'فشل تسجيل الدفعة');
-      }
+
+      // Get updated balance
+      const updatedCustomer = await customersRepository.findById(selectedCustomer.id);
+
+      showSuccess(`تم تسجيل الدفعة بنجاح. الرصيد الجديد: ${fmt(updatedCustomer.balance)} ${baseCurrencyInfo.symbol}`);
+      setOpenPaymentDialog(false);
+      setPaymentData(emptyPayment);
+      await loadData();
     } catch (error) {
-      setErrorMessage(error.message ?? 'حدث خطأ غير متوقع');
+      logger.error('[CustomersTab] Error recording payment', error);
+      showError('فشل في تسجيل الدفعة');
     } finally {
       setLoading(false);
     }
   };
 
   const handleOpenCustomerDialog = (customer = null) => {
-    setSuccessMessage('');
-    setErrorMessage('');
     setCustomerErrors({});
     if (customer) {
       setCustomerData({
         name: customer.name || '',
         company_name: customer.company_name || '',
-        phone1: customer.phone1 || '',
+        phone: customer.phone || '',
         phone2: customer.phone2 || '',
         address: customer.address || '',
         email: customer.email || '',
@@ -263,20 +299,19 @@ export default function CustomersTab() {
   };
 
   const handleOpenPaymentDialog = (customer) => {
-    setSuccessMessage('');
-    setErrorMessage('');
     setPaymentErrors({});
     setSelectedCustomer(customer);
     setPaymentData({
       amount: '',
       payment_date: new Date().toISOString().split('T')[0],
-      payment_method: activePaymentMethods[0]?.name || '',
+      payment_method: activePaymentMethods[0]?.name || 'نقدي',
+      reference_number: '',
       notes: '',
     });
     setOpenPaymentDialog(true);
   };
 
-  const handleOpenStatement = (customer) => {
+  const handleOpenStatement = async (customer) => {
     const today = new Date().toISOString().split('T')[0];
     const first = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
       .toISOString()
@@ -285,13 +320,54 @@ export default function CustomersTab() {
     setSelectedCustomer(customer);
     setFromDate(first);
     setToDate(today);
-    setStatementRows(getCustomerStatement(customer.id, first, today));
+
+    try {
+      const payments = await paymentsRepository.findByCustomer(customer.id);
+      const statement = payments
+        .filter((p) => {
+          const date = new Date(p.payment_date);
+          return date >= new Date(first) && date <= new Date(today);
+        })
+        .map((p) => ({
+          id: p.id,
+          transaction_date: p.payment_date,
+          transaction_type: p.payment_type === 'incoming' ? 'payment' : 'sale',
+          notes: p.notes || '',
+          amount: p.amount,
+          balance_after: 0,
+        }));
+      setStatementRows(statement);
+    } catch (error) {
+      logger.error('[CustomersTab] Error loading statement', error);
+      setStatementRows([]);
+    }
+
     setOpenStatementDialog(true);
   };
 
-  const handleFilterStatement = () => {
+  const handleFilterStatement = async () => {
     if (!selectedCustomer) return;
-    setStatementRows(getCustomerStatement(selectedCustomer.id, fromDate || null, toDate || null));
+    try {
+      const payments = await paymentsRepository.findByCustomer(selectedCustomer.id);
+      const statement = payments
+        .filter((p) => {
+          const date = new Date(p.payment_date);
+          const start = fromDate ? new Date(fromDate) : new Date(0);
+          const end = toDate ? new Date(toDate) : new Date();
+          return date >= start && date <= end;
+        })
+        .map((p) => ({
+          id: p.id,
+          transaction_date: p.payment_date,
+          transaction_type: p.payment_type === 'incoming' ? 'payment' : 'sale',
+          notes: p.notes || '',
+          amount: p.amount,
+          balance_after: 0,
+        }));
+      setStatementRows(statement);
+    } catch (error) {
+      logger.error('[CustomersTab] Error filtering statement', error);
+    }
   };
 
   const balanceChipColor = (balance) => {
@@ -299,6 +375,14 @@ export default function CustomersTab() {
     if (balance < 0) return 'success';
     return 'default';
   };
+
+  if (initialLoading) {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="60vh">
+        <CircularProgress size={60} />
+      </Box>
+    );
+  }
 
   return (
     <Box>
@@ -310,17 +394,6 @@ export default function CustomersTab() {
           إدارة بيانات العملاء والحسابات الجارية وكشوف الحساب
         </Typography>
       </Box>
-
-      {successMessage && (
-        <Alert severity="success" sx={{ mb: 3 }} onClose={() => setSuccessMessage('')}>
-          {successMessage}
-        </Alert>
-      )}
-      {errorMessage && (
-        <Alert severity="error" sx={{ mb: 3 }} onClose={() => setErrorMessage('')}>
-          {errorMessage}
-        </Alert>
-      )}
 
       <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ mb: 3 }}>
         <Tab
@@ -397,11 +470,11 @@ export default function CustomersTab() {
                       )}
                     </TableCell>
                     <TableCell><Typography fontSize="0.9375rem">{safeCompanyName(customer.company_name) || '—'}</Typography></TableCell>
-                    <TableCell><Typography fontSize="0.9375rem">{customer.phone1 || '—'}</Typography></TableCell>
+                    <TableCell><Typography fontSize="0.9375rem">{customer.phone || '—'}</Typography></TableCell>
                     <TableCell align="center">
                       <Chip
-                        label={`${fmt(customer.balance)} ${baseCurrencyInfo.symbol}`}
-                        color={balanceChipColor(customer.balance)}
+                        label={`${fmt(customer.balance || 0)} ${baseCurrencyInfo.symbol}`}
+                        color={balanceChipColor(customer.balance || 0)}
                         size="small"
                         sx={{ fontWeight: 700, fontSize: '0.875rem' }}
                       />
@@ -464,8 +537,8 @@ export default function CustomersTab() {
                   >
                     <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">الرصيد الحالي:</Typography>
                     <Chip
-                      label={`${fmt(customer.balance)} ${baseCurrencyInfo.symbol}`}
-                      color={balanceChipColor(customer.balance)}
+                      label={`${fmt(customer.balance || 0)} ${baseCurrencyInfo.symbol}`}
+                      color={balanceChipColor(customer.balance || 0)}
                       sx={{ fontWeight: 700 }}
                     />
                   </Box>
@@ -537,13 +610,13 @@ export default function CustomersTab() {
           </Grid>
           <Grid item xs={12} md={6}>
           <UnifiedFormField
-            label="رقم الهاتف الأول"
-            value={customerData.phone1}
+            label="رقم الهاتف"
+            value={customerData.phone}
             onChange={handleCustomerChange}
-            name="phone1"
+            name="phone"
             type="tel"
             required
-            error={customerErrors.phone1}
+            error={customerErrors.phone}
           />
           </Grid>
           <Grid item xs={12} md={6}>
@@ -653,6 +726,7 @@ export default function CustomersTab() {
               name="payment_method"
               select
               required
+              error={paymentErrors.payment_method}
             >
               {activePaymentMethods.map((method) => (
                 <MenuItem key={method.id} value={method.name}>
@@ -662,6 +736,14 @@ export default function CustomersTab() {
             </UnifiedFormField>
           </Grid>
         </Grid>
+
+        <UnifiedFormField
+          label="رقم المرجع"
+          value={paymentData.reference_number}
+          onChange={handlePaymentChange}
+          name="reference_number"
+          helperText="اختياري - رقم الشيك، رقم التحويل، إلخ"
+        />
 
         <UnifiedFormField
           label="ملاحظات"
@@ -697,8 +779,8 @@ export default function CustomersTab() {
         >
           <Box sx={{ mb: 3 }}>
             <Chip
-              label={`الرصيد: ${fmt(selectedCustomer.balance)} ${baseCurrencyInfo.symbol}`}
-              color={balanceChipColor(selectedCustomer.balance)}
+              label={`الرصيد: ${fmt(selectedCustomer.balance || 0)} ${baseCurrencyInfo.symbol}`}
+              color={balanceChipColor(selectedCustomer.balance || 0)}
               sx={{ fontWeight: 700 }}
             />
           </Box>
