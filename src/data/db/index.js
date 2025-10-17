@@ -1,0 +1,189 @@
+/**
+ * Dexie Database Configuration
+ * IndexedDB wrapper with schema definitions
+ */
+
+import Dexie from 'dexie';
+
+// Create database instance
+export const db = new Dexie('MetalSheetsDB');
+
+// Define schema
+db.version(1).stores({
+  // User Management
+  users: '++id, username, email, role',
+
+  // Customer Management
+  customers: '++id, name, phone, email, address, balance, created_at',
+
+  // Supplier Management
+  suppliers: '++id, name, phone, email, address, balance, created_at',
+
+  // Metal Types
+  metal_types: '++id, name, category',
+  grades: '++id, name, metal_type_id',
+  finishes: '++id, name',
+
+  // Inventory - Batches
+  batches: '++id, metal_type_id, grade_id, finish_id, supplier_id, purchase_date, quantity, total_weight',
+
+  // Inventory - Sheets
+  sheets: '++id, batch_id, sheet_number, thickness, width, length, weight, price, status',
+
+  // Inventory - Remnants
+  remnants: '++id, batch_id, sheet_id, thickness, width, length, weight, price, status, created_at',
+
+  // Inventory - Movements
+  movements: '++id, batch_id, sheet_id, type, quantity, weight, reference_id, date, notes',
+
+  // Sales - Invoices
+  invoices: '++id, customer_id, invoice_number, invoice_date, total_amount, paid_amount, status, created_at',
+
+  // Sales - Invoice Items
+  invoice_items: '++id, invoice_id, item_type, item_id, quantity, weight, unit_price, total_price',
+
+  // Expenses
+  expenses: '++id, category, amount, description, expense_date, created_at',
+
+  // Payments
+  payments: '++id, customer_id, supplier_id, payment_type, amount, payment_date, payment_method, reference, notes, created_at',
+
+  // Payment Methods
+  payment_methods: '++id, name, active',
+
+  // Currencies
+  currencies: '++id, code, name, symbol, rate',
+
+  // Settings
+  settings: 'key, value',
+
+  // Audit Log
+  audit_log: '++id, user_id, action, table_name, record_id, old_value, new_value, timestamp',
+});
+
+// Indexes for better query performance
+db.version(2).stores({
+  customers: '++id, name, phone, email, created_at, [name+phone]',
+  suppliers: '++id, name, phone, email, created_at, [name+phone]',
+  batches: '++id, metal_type_id, supplier_id, purchase_date, [metal_type_id+grade_id]',
+  sheets: '++id, batch_id, status, [batch_id+status]',
+  remnants: '++id, batch_id, sheet_id, status, created_at, [batch_id+status]',
+  invoices: '++id, customer_id, invoice_date, status, [customer_id+status], [invoice_date+status]',
+  payments: '++id, customer_id, supplier_id, payment_date, payment_type, [customer_id+payment_date]',
+  expenses: '++id, category, expense_date, [category+expense_date]',
+});
+
+// Encryption key (should be env variable in production)
+const ENCRYPTION_KEY = import.meta.env.VITE_ENCRYPTION_KEY || 'default-key-change-in-production';
+
+// Encryption utilities (using Web Crypto API)
+export const encrypt = async text => {
+  try {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(text);
+    const key = await getKey();
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data);
+
+    // Combine IV and encrypted data
+    const combined = new Uint8Array(iv.length + encrypted.byteLength);
+    combined.set(iv);
+    combined.set(new Uint8Array(encrypted), iv.length);
+
+    // Convert to base64
+    return btoa(String.fromCharCode(...combined));
+  } catch (error) {
+    console.error('Encryption error:', error);
+    return text; // Fallback to plain text if encryption fails
+  }
+};
+
+export const decrypt = async encryptedText => {
+  try {
+    // Decode from base64
+    const combined = Uint8Array.from(atob(encryptedText), c => c.charCodeAt(0));
+
+    // Extract IV and encrypted data
+    const iv = combined.slice(0, 12);
+    const data = combined.slice(12);
+
+    const key = await getKey();
+    const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+
+    const decoder = new TextDecoder();
+    return decoder.decode(decrypted);
+  } catch (error) {
+    console.error('Decryption error:', error);
+    return encryptedText; // Fallback to encrypted text if decryption fails
+  }
+};
+
+// Get encryption key
+const getKey = async () => {
+  const encoder = new TextEncoder();
+  const keyData = encoder.encode(ENCRYPTION_KEY.padEnd(32, '0').substring(0, 32));
+  return crypto.subtle.importKey('raw', keyData, { name: 'AES-GCM' }, false, [
+    'encrypt',
+    'decrypt',
+  ]);
+};
+
+// Initialize database with default data
+export const initializeDatabase = async () => {
+  try {
+    // Check if already initialized
+    const settingsCount = await db.settings.count();
+    if (settingsCount > 0) {
+      console.log('Database already initialized');
+      return;
+    }
+
+    console.log('Initializing database...');
+
+    // Add default settings
+    await db.settings.bulkAdd([
+      { key: 'company_name', value: 'شركة الصفائح المعدنية' },
+      { key: 'company_phone', value: '' },
+      { key: 'company_email', value: '' },
+      { key: 'company_address', value: '' },
+      { key: 'currency', value: 'IQD' },
+      { key: 'tax_rate', value: '0' },
+      { key: 'invoice_prefix', value: 'INV' },
+      { key: 'auto_save_enabled', value: 'true' },
+      { key: 'session_timeout', value: '600000' },
+    ]);
+
+    // Add default payment methods
+    await db.payment_methods.bulkAdd([
+      { name: 'نقداً', active: true },
+      { name: 'شيك', active: true },
+      { name: 'حوالة', active: true },
+      { name: 'بطاقة', active: true },
+    ]);
+
+    // Add default currency
+    await db.currencies.add({
+      code: 'IQD',
+      name: 'دينار عراقي',
+      symbol: 'IQD',
+      rate: 1,
+    });
+
+    // Add default admin user (password should be hashed in production)
+    const encryptedPassword = await encrypt('admin');
+    await db.users.add({
+      username: 'admin',
+      password: encryptedPassword,
+      email: 'admin@metalsheets.com',
+      role: 'admin',
+      created_at: new Date().toISOString(),
+    });
+
+    console.log('Database initialized successfully');
+  } catch (error) {
+    console.error('Database initialization error:', error);
+  }
+};
+
+// Export database instance
+export default db;
