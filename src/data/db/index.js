@@ -50,10 +50,13 @@ db.version(1).stores({
   payments: '++id, customer_id, supplier_id, payment_type, amount, payment_date, payment_method, reference, notes, created_at',
 
   // Payment Methods
-  payment_methods: '++id, name, active',
+  payment_methods: '++id, name, name_ar, active',
 
   // Currencies
   currencies: '++id, code, name, symbol, rate',
+
+  // Service Types
+  service_types: '++id, name_ar, name_en, is_active',
 
   // Settings
   settings: 'key, value',

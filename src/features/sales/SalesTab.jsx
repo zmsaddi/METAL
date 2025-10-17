@@ -131,7 +131,7 @@ export default function SalesTab() {
     setConfirmDialog({ ...confirmDialog, open: false });
   };
 
-  const loadData = () => {
+  const loadData = async () => {
     setSales(getAllSales());
     setCustomers(getCustomers());
 
@@ -139,14 +139,20 @@ export default function SalesTab() {
     setSheets(allSheets.filter(s => !s.is_remnant));
     setRemnants(allSheets.filter(s => s.is_remnant));
 
-    setServices(getServiceTypes(true));
-    setPaymentMethods(getPaymentMethodsForUI(true));
-    setCurrencies(getCurrencies(true));
+    // Await async functions
+    const servicesData = await getServiceTypes(true);
+    setServices(Array.isArray(servicesData) ? servicesData : []);
 
-    const prof = getCompanyProfile();
+    const paymentMethodsData = await getPaymentMethodsForUI(true);
+    setPaymentMethods(Array.isArray(paymentMethodsData) ? paymentMethodsData : []);
+
+    const currenciesData = await getCurrencies(true);
+    setCurrencies(Array.isArray(currenciesData) ? currenciesData : []);
+
+    const prof = await getCompanyProfile();
     setProfile(prof);
 
-    const currInfo = getBaseCurrencyInfo();
+    const currInfo = await getBaseCurrencyInfo();
     setBaseCurrencyInfo(currInfo);
     setSaleCurrency(currInfo.code);
   };
