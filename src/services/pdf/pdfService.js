@@ -108,6 +108,66 @@ export function generateHeader(title) {
   };
 }
 
+export function generateCompanyHeader(companyProfile, title) {
+  if (!companyProfile) return generateHeader(title);
+
+  return {
+    stack: [
+      {
+        columns: [
+          {
+            width: 'auto',
+            stack: [
+              {
+                text: forceLatinNumbers(companyProfile.name_ar || companyProfile.name || 'الشركة'),
+                fontSize: 16,
+                bold: true,
+                margin: [0, 0, 0, 5]
+              },
+              {
+                text: forceLatinNumbers(companyProfile.address || ''),
+                fontSize: 9,
+                color: '#666',
+                margin: [0, 0, 0, 2]
+              },
+              {
+                text: forceLatinNumbers(companyProfile.phone || companyProfile.phone1 || ''),
+                fontSize: 9,
+                color: '#666'
+              }
+            ],
+            alignment: 'right'
+          },
+          {
+            width: '*',
+            text: ''
+          }
+        ],
+        margin: [0, 0, 0, 15]
+      },
+      {
+        canvas: [
+          {
+            type: 'line',
+            x1: 0,
+            y1: 0,
+            x2: 515,
+            y2: 0,
+            lineWidth: 2,
+            lineColor: '#2196F3'
+          }
+        ],
+        margin: [0, 0, 0, 15]
+      },
+      {
+        text: title,
+        style: 'header',
+        margin: [0, 0, 0, 15]
+      }
+    ]
+  };
+}
+
 export function generateFooter(currentPage, pageCount) {
   const printDate = new Date().toLocaleString('en-GB', {
     year: 'numeric',
@@ -135,9 +195,44 @@ export function generateFooter(currentPage, pageCount) {
   };
 }
 
-export function createRTLTable(headers, data, widths = null) {
+export function createRTLTable(headers, data, widths = null, options = {}) {
+  const {
+    maxRowsPerPage = 25,
+    enablePagination = false
+  } = options;
+
   const reversedHeaders = [...headers].reverse();
   const reversedData = data.map(row => [...row].reverse());
+
+  // If pagination is enabled and data exceeds max rows, split into multiple tables
+  if (enablePagination && data.length > maxRowsPerPage) {
+    const tables = [];
+    for (let i = 0; i < data.length; i += maxRowsPerPage) {
+      const pageData = reversedData.slice(i, i + maxRowsPerPage);
+
+      tables.push({
+        table: {
+          headerRows: 1,
+          widths: widths ? [...widths].reverse() : Array(headers.length).fill('*'),
+          body: [
+            reversedHeaders.map(h => ({
+              text: forceLatinNumbers(h),
+              style: 'tableHeader'
+            })),
+            ...pageData.map(row =>
+              row.map(cell => ({
+                text: forceLatinNumbers(cell),
+                style: 'tableCell'
+              }))
+            )
+          ]
+        },
+        layout: TABLE_LAYOUT,
+        pageBreak: i + maxRowsPerPage < data.length ? 'after' : undefined
+      });
+    }
+    return tables;
+  }
 
   return {
     table: {
@@ -203,6 +298,7 @@ export default {
   formatDateLatin,
   formatNumberLatin,
   generateHeader,
+  generateCompanyHeader,
   generateFooter,
   createRTLTable,
   getDefaultStyles

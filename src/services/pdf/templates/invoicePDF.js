@@ -2,7 +2,7 @@ import {
   forceLatinNumbers,
   formatDateLatin,
   formatNumberLatin,
-  generateHeader,
+  generateCompanyHeader,
   createRTLTable
 } from '../pdfService';
 
@@ -15,8 +15,8 @@ const MARGIN_MAP = {
 export function generateInvoicePDF(sale, options = {}) {
   const {
     orientation = 'portrait',
-    includeLogo = true,
-    margins = 'normal'
+    margins = 'normal',
+    companyProfile = null
   } = options;
 
   const pageMargins = MARGIN_MAP[margins] || MARGIN_MAP.normal;
@@ -80,7 +80,8 @@ export function generateInvoicePDF(sale, options = {}) {
   const itemsTable = createRTLTable(
     tableHeaders,
     tableData,
-    ['20%', '20%', '15%', '30%', '15%']
+    ['20%', '20%', '15%', '30%', '15%'],
+    { enablePagination: true, maxRowsPerPage: 20 }
   );
 
   const summary = [
@@ -255,18 +256,23 @@ export function generateInvoicePDF(sale, options = {}) {
     });
   }
 
+  const headerContent = generateCompanyHeader(
+    companyProfile,
+    `فاتورة بيع رقم ${forceLatinNumbers(sale.invoice_number || '')}`
+  );
+
   const docDefinition = {
     pageOrientation: orientation,
     pageMargins,
     content: [
-      generateHeader(`فاتورة بيع رقم ${forceLatinNumbers(sale.invoice_number || '')}`),
+      headerContent,
       ...invoiceInfo,
       {
         text: 'الأصناف',
         style: 'subheader',
         margin: [0, 10, 0, 10]
       },
-      itemsTable,
+      ...(Array.isArray(itemsTable) ? itemsTable : [itemsTable]),
       ...summary,
       ...notesSection,
       ...auditSection

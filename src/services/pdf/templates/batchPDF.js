@@ -2,7 +2,7 @@ import {
   forceLatinNumbers,
   formatDateLatin,
   formatNumberLatin,
-  generateHeader
+  generateCompanyHeader
 } from '../pdfService';
 
 const MARGIN_MAP = {
@@ -14,8 +14,8 @@ const MARGIN_MAP = {
 export function generateBatchPDF(batch, sheet, options = {}) {
   const {
     orientation = 'portrait',
-    includeLogo = true,
-    margins = 'normal'
+    margins = 'normal',
+    companyProfile = null
   } = options;
 
   const pageMargins = MARGIN_MAP[margins] || MARGIN_MAP.normal;
@@ -232,11 +232,13 @@ export function generateBatchPDF(batch, sheet, options = {}) {
     });
   }
 
+  const headerContent = generateCompanyHeader(companyProfile, 'تفاصيل الدفعة');
+
   const docDefinition = {
     pageOrientation: orientation,
     pageMargins,
     content: [
-      generateHeader('تفاصيل الدفعة'),
+      headerContent,
       ...sheetInfo,
       ...batchInfo,
       ...notesSection,

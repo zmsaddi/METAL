@@ -2,7 +2,7 @@ import {
   forceLatinNumbers,
   formatDateLatin,
   formatNumberLatin,
-  generateHeader,
+  generateCompanyHeader,
   createRTLTable
 } from '../pdfService';
 
@@ -15,11 +15,11 @@ const MARGIN_MAP = {
 export function generateStatementPDF(entity, transactions, type = 'customer', options = {}) {
   const {
     orientation = 'portrait',
-    includeLogo = true,
     margins = 'normal',
     fromDate = null,
     toDate = null,
-    currencySymbol = ''
+    currencySymbol = '',
+    companyProfile = null
   } = options;
 
   const pageMargins = MARGIN_MAP[margins] || MARGIN_MAP.normal;
@@ -102,7 +102,8 @@ export function generateStatementPDF(entity, transactions, type = 'customer', op
   const transactionsTable = createRTLTable(
     tableHeaders,
     tableData,
-    ['20%', '20%', '15%', '30%', '15%']
+    ['20%', '20%', '15%', '30%', '15%'],
+    { enablePagination: true, maxRowsPerPage: 30 }
   );
 
   const finalBalance = transactions.length > 0
@@ -156,11 +157,13 @@ export function generateStatementPDF(entity, transactions, type = 'customer', op
     }
   ];
 
+  const headerContent = generateCompanyHeader(companyProfile, title);
+
   const docDefinition = {
     pageOrientation: orientation,
     pageMargins,
     content: [
-      generateHeader(title),
+      headerContent,
       ...entityInfo,
       ...dateRange,
       {
@@ -169,7 +172,7 @@ export function generateStatementPDF(entity, transactions, type = 'customer', op
         margin: [0, 10, 0, 10]
       },
       transactions.length > 0
-        ? transactionsTable
+        ? (Array.isArray(transactionsTable) ? transactionsTable : [transactionsTable])
         : {
             text: 'لا توجد معاملات في هذه الفترة',
             alignment: 'center',
