@@ -1,4 +1,5 @@
 // src/utils/database/suppliers.js
+import logger from '@services/logger';
 import { db, saveDatabase, lastId, safe, getCurrentUser, hasColumn } from './core.js';
 import { validators, parseDbError } from './validators.js';
 import { insertSupplierTransactionInline } from './accounting.js';

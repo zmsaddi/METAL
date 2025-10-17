@@ -1,4 +1,5 @@
 // src/utils/database/purchaseReports.js
+import logger from '@services/logger';
 import { db } from './core.js';
 
 export function getPurchasesBySupplier(supplierId = null, startDate = null, endDate = null) {

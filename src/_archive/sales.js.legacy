@@ -1,4 +1,5 @@
 // src/utils/database/sales.js
+import logger from '@services/logger';
 import { db, tx, saveDatabase, safe, round2, lastId, currencyHelpers, generateInvoiceNumber, getCurrentUser } from './core.js';
 import { validators, parseDbError } from './validators.js';
 import { getCompanyProfile } from './profile.js';

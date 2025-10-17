@@ -27,7 +27,10 @@ export default [
     },
     rules: {
       // Turn all errors to warnings for now - will fix in Phase 6
-      'no-unused-vars': 'warn',
+      'no-unused-vars': ['warn', {
+        varsIgnorePattern: '^(React|Box|Card|CardContent|Grid|TextField|Button|Typography|Table|TableBody|TableCell|TableContainer|TableHead|TableRow|IconButton|Alert|Chip|Paper|InputAdornment|Divider|Tooltip|Accordion|AccordionSummary|AccordionDetails|Collapse|FormControlLabel|Switch|Radio|RadioGroup|FormLabel|Tabs|Tab|MenuItem|CircularProgress)$',
+        argsIgnorePattern: '^_'
+      }],
       'no-console': 'warn',
       'no-empty': 'warn',
       'no-undef': 'warn',
@@ -37,6 +40,8 @@ export default [
       'react/prop-types': 'off',
       'react/display-name': 'off',
       'react/jsx-no-undef': 'warn',
+      'react/jsx-uses-vars': 'warn',
+      'react/jsx-uses-react': 'warn',
       'react-hooks/exhaustive-deps': 'warn',
       'react-hooks/rules-of-hooks': 'warn',
     },

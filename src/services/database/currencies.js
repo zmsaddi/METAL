@@ -1,4 +1,5 @@
 // src/services/database/currencies.js
+import logger from '@services/logger';
 import { db } from '@data/db';
 import { validators, parseDbError } from './validators.js';
 import { getCompanyProfile } from './profile.js';

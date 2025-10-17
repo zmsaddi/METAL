@@ -1,4 +1,5 @@
 // src/utils/database/reset.js
+import logger from '@services/logger';
 import { db, saveDatabase, getCurrentUser } from './core.js';
 
 /**

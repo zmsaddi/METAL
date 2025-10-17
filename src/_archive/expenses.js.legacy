@@ -1,4 +1,5 @@
 // src/utils/database/expenses.js
+import logger from '@services/logger';
 import { db, saveDatabase, safe, lastId, getCurrentUser } from './core.js';
 import { validators, parseDbError } from './validators.js';
 import { withErrorHandler } from './errorHandler.js';

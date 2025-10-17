@@ -1,4 +1,5 @@
 // src/utils/database/inventory.js
+import logger from '@services/logger';
 import { db, tx, saveDatabase, safe, lastId, generateSheetCode, getCurrentUser, hasColumn } from './core.js';
 import { validators, parseDbError } from './validators.js';
 import { insertSupplierTransactionInline } from './accounting.js';
