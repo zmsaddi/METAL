@@ -1,35 +1,29 @@
-// src/utils/database/paymentMethods.js
-import { db, saveDatabase, lastId, getCurrentUser } from './core.js';
+// src/services/database/paymentMethods.js
+import { db } from '@data/db';
 import { validators, parseDbError } from './validators.js';
 
 /* ============================================
    PAYMENT METHODS MANAGEMENT
    ============================================ */
 
-export function getPaymentMethods(activeOnly = false) {
-  if (!db) return [];
-  
+export async function getPaymentMethods(activeOnly = false) {
   try {
-    const sql = activeOnly
-      ? 'SELECT * FROM payment_methods WHERE is_active = 1 ORDER BY name_ar'
-      : 'SELECT * FROM payment_methods ORDER BY name_ar';
-    
-    const stmt = db.prepare(sql);
-    const methods = [];
-    
-    while (stmt.step()) {
-      const row = stmt.getAsObject();
-      methods.push({
-        id: row.id,
-        name_ar: row.name_ar,
-        name_en: row.name_en,
-        is_active: row.is_active,
-        created_at: row.created_at
-      });
+    let query = db.payment_methods.orderBy('name_ar');
+
+    if (activeOnly) {
+      const allMethods = await query.toArray();
+      return allMethods.filter(m => m.is_active === 1);
     }
-    stmt.free();
-    
-    return methods;
+
+    const methods = await query.toArray();
+
+    return methods.map(row => ({
+      id: row.id,
+      name_ar: row.name_ar,
+      name_en: row.name_en,
+      is_active: row.is_active,
+      created_at: row.created_at
+    }));
   } catch (e) {
     console.error('Get payment methods error:', e);
     return [];
@@ -40,8 +34,8 @@ export function getPaymentMethods(activeOnly = false) {
    CRITICAL FIX: PAYMENT METHODS FOR UI
    ============================================ */
 
-export function getPaymentMethodsForUI(activeOnly = true) {
-  const methods = getPaymentMethods(activeOnly);
+export async function getPaymentMethodsForUI(activeOnly = true) {
+  const methods = await getPaymentMethods(activeOnly);
   return methods.map(m => ({
     id: m.id,
     name: m.name_ar,
@@ -51,46 +45,49 @@ export function getPaymentMethodsForUI(activeOnly = true) {
   }));
 }
 
-export function addPaymentMethod(data) {
+export async function addPaymentMethod(data) {
   try {
     const nameError = validators.required(data.name_ar, 'اسم طريقة الدفع');
     if (nameError) {
       return { success: false, error: nameError };
     }
-    
-    const stmt = db.prepare('INSERT INTO payment_methods (name_ar, name_en, is_active, created_by) VALUES (?, ?, ?, ?)');
-    stmt.run([
-      data.name_ar.trim(),
-      data.name_en ? data.name_en.trim() : null,
-      data.is_active !== false ? 1 : 0,
-      getCurrentUser()
-    ]);
-    stmt.free();
-    
-    saveDatabase();
-    return { success: true, id: lastId() };
-    
+
+    // Get current user from auth store
+    const authStore = JSON.parse(localStorage.getItem('auth-store') || '{}');
+    const currentUser = authStore?.state?.user?.username || 'system';
+
+    const id = await db.payment_methods.add({
+      name_ar: data.name_ar.trim(),
+      name_en: data.name_en ? data.name_en.trim() : null,
+      is_active: data.is_active !== false ? 1 : 0,
+      created_by: currentUser,
+      created_at: new Date().toISOString()
+    });
+
+    return { success: true, id };
+
   } catch (e) {
     console.error('Add payment method error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
 
-export function updatePaymentMethod(methodId, data) {
+export async function updatePaymentMethod(methodId, data) {
   try {
-    const stmt = db.prepare('UPDATE payment_methods SET name_ar = ?, name_en = ?, is_active = ?, updated_by = ? WHERE id = ?');
-    stmt.run([
-      data.name_ar.trim(),
-      data.name_en ? data.name_en.trim() : null,
-      data.is_active ? 1 : 0,
-      getCurrentUser(),
-      methodId
-    ]);
-    stmt.free();
-    
-    saveDatabase();
+    // Get current user from auth store
+    const authStore = JSON.parse(localStorage.getItem('auth-store') || '{}');
+    const currentUser = authStore?.state?.user?.username || 'system';
+
+    await db.payment_methods.update(methodId, {
+      name_ar: data.name_ar.trim(),
+      name_en: data.name_en ? data.name_en.trim() : null,
+      is_active: data.is_active ? 1 : 0,
+      updated_by: currentUser,
+      updated_at: new Date().toISOString()
+    });
+
     return { success: true };
-    
+
   } catch (e) {
     console.error('Update payment method error:', e);
     return { success: false, error: parseDbError(e) };

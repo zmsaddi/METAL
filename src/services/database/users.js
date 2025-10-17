@@ -1,4 +1,4 @@
-// src/utils/database/users.js
+// src/services/database/users.js
 import { db } from '@data/db';
 import bcrypt from 'bcryptjs';
 import {
@@ -47,20 +47,21 @@ export async function getAllUsers() {
   }
 }
 
-export function getUserById(id) {
+export async function getUserById(id) {
   try {
-    const stmt = db.prepare(`
-      SELECT id, username, display_name, is_active, created_at, created_by
-      FROM users WHERE id = ?
-    `);
-    stmt.bind([id]);
+    const user = await db.users.get(id);
 
-    if (stmt.step()) {
-      const user = stmt.getAsObject();
-      stmt.free();
-      return user;
+    if (user) {
+      return {
+        id: user.id,
+        username: user.username,
+        display_name: user.display_name,
+        is_active: user.is_active,
+        created_at: user.created_at,
+        created_by: user.created_by
+      };
     }
-    stmt.free();
+
     return null;
   } catch (e) {
     console.error('Get user by id error:', e);
@@ -68,20 +69,25 @@ export function getUserById(id) {
   }
 }
 
-export function getUserByUsername(username) {
+export async function getUserByUsername(username) {
   try {
-    const stmt = db.prepare(`
-      SELECT id, username, password_hash, display_name, is_active
-      FROM users WHERE username = ? COLLATE NOCASE
-    `);
-    stmt.bind([username]);
+    const user = await db.users
+      .where('username')
+      .equalsIgnoreCase(username)
+      .first();
 
-    if (stmt.step()) {
-      const user = stmt.getAsObject();
-      stmt.free();
-      return user;
+    if (user) {
+      return {
+        id: user.id,
+        username: user.username,
+        password_hash: user.password_hash,
+        display_name: user.display_name,
+        is_active: user.is_active,
+        is_default_password: user.is_default_password,
+        last_password_change: user.last_password_change
+      };
     }
-    stmt.free();
+
     return null;
   } catch (e) {
     console.error('Get user by username error:', e);
@@ -89,8 +95,8 @@ export function getUserByUsername(username) {
   }
 }
 
-export function authenticateUser(username, password) {
-  const user = getUserByUsername(username);
+export async function authenticateUser(username, password) {
+  const user = await getUserByUsername(username);
 
   if (!user) {
     return { success: false, error: 'اسم المستخدم غير موجود' };
@@ -169,7 +175,7 @@ export function authenticateUser(username, password) {
   };
 }
 
-export function addUser(data, currentUser) {
+export async function addUser(data, currentUser) {
   const { username, password, display_name } = data;
 
   // Validation
@@ -194,67 +200,47 @@ export function addUser(data, currentUser) {
   }
 
   // Check if username exists
-  const existing = getUserByUsername(username);
+  const existing = await getUserByUsername(username);
   if (existing) {
     throw new Error('اسم المستخدم موجود مسبقاً');
   }
 
-  tx.begin();
   try {
-    const stmt = db.prepare(`
-      INSERT INTO users (username, password_hash, display_name, is_active, created_at, created_by)
-      VALUES (?, ?, ?, 1, datetime('now'), ?)
-    `);
-
-    stmt.run([
-      username.trim(),
-      hashPassword(password),
-      display_name || username,
-      currentUser
-    ]);
-    stmt.free();
-
-    const userId = lastId();
-    tx.commit();
-    saveDatabase();
+    const userId = await db.users.add({
+      username: username.trim(),
+      password_hash: hashPassword(password),
+      display_name: display_name || username,
+      is_active: 1,
+      created_at: new Date().toISOString(),
+      created_by: currentUser
+    });
 
     return { success: true, userId };
   } catch (e) {
-    tx.rollback();
     throw new Error(`فشل إضافة المستخدم: ${e.message}`);
   }
 }
 
-export function updateUser(userId, data, currentUser) {
+export async function updateUser(userId, data, currentUser) {
   const { display_name, is_active } = data;
 
-  tx.begin();
   try {
-    const stmt = db.prepare(`
-      UPDATE users
-      SET display_name = ?,
-          is_active = ?,
-          updated_at = datetime('now'),
-          updated_by = ?
-      WHERE id = ?
-    `);
-
-    stmt.run([display_name, is_active ? 1 : 0, currentUser, userId]);
-    stmt.free();
-
-    tx.commit();
-    saveDatabase();
+    await db.users.update(userId, {
+      display_name,
+      is_active: is_active ? 1 : 0,
+      updated_at: new Date().toISOString(),
+      updated_by: currentUser
+    });
 
     return { success: true };
   } catch (e) {
-    tx.rollback();
     throw new Error(`فشل تحديث المستخدم: ${e.message}`);
   }
 }
 
-export function changeUserPassword(userId, newPassword, currentUser) {
+export async function changeUserPassword(userId, newPassword, currentUser) {
   // Get user info for validation
-  const user = getUserById(userId);
+  const user = await getUserById(userId);
   if (!user) {
     throw new Error('المستخدم غير موجود');
   }
@@ -275,47 +261,29 @@ export function changeUserPassword(userId, newPassword, currentUser) {
     throw new Error('كلمة المرور ضعيفة جداً. يرجى اختيار كلمة مرور أقوى');
   }
 
-  tx.begin();
   try {
-    const stmt = db.prepare(`
-      UPDATE users
-      SET password_hash = ?,
-          updated_at = datetime('now'),
-          updated_by = ?
-      WHERE id = ?
-    `);
-
-    stmt.run([hashPassword(newPassword), currentUser, userId]);
-    stmt.free();
-
-    tx.commit();
-    saveDatabase();
+    await db.users.update(userId, {
+      password_hash: hashPassword(newPassword),
+      updated_at: new Date().toISOString(),
+      updated_by: currentUser
+    });
 
     return { success: true };
   } catch (e) {
-    tx.rollback();
     throw new Error(`فشل تغيير كلمة المرور: ${e.message}`);
   }
 }
 
-export function deleteUser(userId) {
+export async function deleteUser(userId) {
   // Prevent deleting the main admin user (id = 1)
   if (userId === 1) {
     throw new Error('لا يمكن حذف المستخدم الرئيسي');
   }
 
-  tx.begin();
   try {
-    const stmt = db.prepare('DELETE FROM users WHERE id = ?');
-    stmt.run([userId]);
-    stmt.free();
-
-    tx.commit();
-    saveDatabase();
-
+    await db.users.delete(userId);
     return { success: true };
   } catch (e) {
-    tx.rollback();
     throw new Error(`فشل حذف المستخدم: ${e.message}`);
   }
 }
