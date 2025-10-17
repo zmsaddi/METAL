@@ -5,8 +5,62 @@ import { validators, parseDbError } from './validators.js';
 import { getCompanyProfile } from './profile.js';
 
 /* ============================================
-   CURRENCY INFO HELPER
+   CURRENCY INFO HELPERS
    ============================================ */
+
+export async function getPrimaryCurrency() {
+  try {
+    const currency = await db.currencies
+      .where('is_primary')
+      .equals(1)
+      .first();
+
+    if (currency) {
+      return {
+        id: currency.id,
+        code: currency.code,
+        name_ar: currency.name_ar,
+        name_en: currency.name_en,
+        symbol: currency.symbol,
+        exchangeRate: 1, // Primary currency always has rate 1
+        isPrimary: true
+      };
+    }
+
+    // Fallback to IQD
+    return { id: null, code: 'IQD', symbol: 'د.ع', exchangeRate: 1, isPrimary: true };
+  } catch (e) {
+    logger.error('Get primary currency error:', e);
+    return { id: null, code: 'IQD', symbol: 'د.ع', exchangeRate: 1, isPrimary: true };
+  }
+}
+
+export async function getSecondaryCurrency() {
+  try {
+    const currency = await db.currencies
+      .where('is_primary')
+      .equals(0)
+      .and(c => c.is_active === 1)
+      .first();
+
+    if (currency) {
+      return {
+        id: currency.id,
+        code: currency.code,
+        name_ar: currency.name_ar,
+        name_en: currency.name_en,
+        symbol: currency.symbol,
+        exchangeRate: currency.exchange_rate || 1,
+        isPrimary: false
+      };
+    }
+
+    return null;
+  } catch (e) {
+    logger.error('Get secondary currency error:', e);
+    return null;
+  }
+}
 
 export async function getBaseCurrencyInfo() {
   try {
@@ -34,6 +88,58 @@ export async function getBaseCurrencyInfo() {
 }
 
 /* ============================================
+   CURRENCY CONVERSION
+   ============================================ */
+
+export async function convertCurrency(amount, fromCode, toCode) {
+  try {
+    if (fromCode === toCode) return amount;
+
+    const primary = await getPrimaryCurrency();
+    const allCurrencies = await getCurrencies(true);
+
+    const fromCurrency = allCurrencies.find(c => c.code === fromCode);
+    const toCurrency = allCurrencies.find(c => c.code === toCode);
+
+    if (!fromCurrency || !toCurrency) {
+      logger.warn(`Currency not found: from=${fromCode}, to=${toCode}`);
+      return amount;
+    }
+
+    // If converting from primary to secondary or vice versa
+    if (fromCode === primary.code) {
+      // Primary to Secondary: amount / exchange_rate
+      return amount / toCurrency.exchange_rate;
+    } else if (toCode === primary.code) {
+      // Secondary to Primary: amount * exchange_rate
+      return amount * fromCurrency.exchange_rate;
+    } else {
+      // Secondary to Secondary: convert through primary
+      const amountInPrimary = amount * fromCurrency.exchange_rate;
+      return amountInPrimary / toCurrency.exchange_rate;
+    }
+  } catch (e) {
+    logger.error('Currency conversion error:', e);
+    return amount;
+  }
+}
+
+export function formatCurrencyAmount(amount, currencyCode, decimals = 2) {
+  try {
+    const formatted = Number(amount).toLocaleString('en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+      useGrouping: true
+    });
+
+    return formatted;
+  } catch (e) {
+    logger.error('Format currency error:', e);
+    return amount.toString();
+  }
+}
+
+/* ============================================
    CURRENCIES MANAGEMENT
    ============================================ */
 
@@ -55,6 +161,7 @@ export async function getCurrencies(activeOnly = false) {
       name_en: row.name_en,
       symbol: row.symbol,
       exchange_rate: row.exchange_rate,
+      is_primary: row.is_primary || 0,
       is_active: row.is_active,
       created_at: row.created_at
     }));
@@ -91,6 +198,7 @@ export async function addCurrency(data) {
       name_en: data.name_en ? data.name_en.trim() : null,
       symbol: data.symbol || data.code,
       exchange_rate: parseFloat(data.exchange_rate) || 1,
+      is_primary: 0, // New currencies are always secondary
       is_active: data.is_active ? 1 : 0,
       created_by: currentUser,
       created_at: new Date().toISOString()
@@ -132,3 +240,41 @@ export async function updateCurrency(currencyId, data) {
     return { success: false, error: parseDbError(e) };
   }
 }
+
+export async function setPrimaryCurrency(currencyId) {
+  try {
+    // Remove primary flag from all currencies
+    const allCurrencies = await db.currencies.toArray();
+    for (const currency of allCurrencies) {
+      await db.currencies.update(currency.id, {
+        is_primary: 0,
+        exchange_rate: currency.id === currencyId ? 1 : currency.exchange_rate
+      });
+    }
+
+    // Set the selected currency as primary with rate 1
+    await db.currencies.update(currencyId, {
+      is_primary: 1,
+      exchange_rate: 1,
+      is_active: 1
+    });
+
+    return { success: true };
+
+  } catch (e) {
+    logger.error('Set primary currency error:', e);
+    return { success: false, error: parseDbError(e) };
+  }
+}
+
+export default {
+  getPrimaryCurrency,
+  getSecondaryCurrency,
+  getBaseCurrencyInfo,
+  convertCurrency,
+  formatCurrencyAmount,
+  getCurrencies,
+  addCurrency,
+  updateCurrency,
+  setPrimaryCurrency
+};

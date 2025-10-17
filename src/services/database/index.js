@@ -60,10 +60,15 @@ export {
    CURRENCIES
    ============================================ */
 export {
+  getPrimaryCurrency,
+  getSecondaryCurrency,
   getBaseCurrencyInfo,
+  convertCurrency,
+  formatCurrencyAmount,
   getCurrencies,
   addCurrency,
-  updateCurrency
+  updateCurrency,
+  setPrimaryCurrency
 } from './currencies.js';
 
 /* ============================================

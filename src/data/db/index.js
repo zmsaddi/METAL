@@ -105,6 +105,49 @@ db.version(3).stores({
   ]);
 });
 
+// Version 4: Enhanced currency system with primary/secondary support
+db.version(4).stores({
+  customers: '++id, name, phone, email, created_at, [name+phone]',
+  suppliers: '++id, name, phone, email, created_at, [name+phone]',
+  batches: '++id, metal_type_id, supplier_id, purchase_date, [metal_type_id+grade_id]',
+  sheets: '++id, batch_id, status, [batch_id+status]',
+  remnants: '++id, batch_id, sheet_id, status, created_at, [batch_id+status]',
+  invoices: '++id, customer_id, invoice_date, status, [customer_id+status], [invoice_date+status]',
+  payments: '++id, customer_id, supplier_id, payment_date, payment_type, [customer_id+payment_date]',
+  expenses: '++id, category_id, expense_date, [category_id+expense_date]',
+  expense_categories: '++id, name_ar, is_active',
+  currencies: '++id, code, is_primary, is_active',
+}).upgrade(async tx => {
+  // Update existing currencies to have new fields
+  const currencies = await tx.table('currencies').toArray();
+
+  for (const currency of currencies) {
+    await tx.table('currencies').update(currency.id, {
+      is_primary: currency.code === 'IQD' ? 1 : 0,
+      is_active: 1,
+      name_ar: currency.name || currency.code,
+      name_en: currency.name_en || null,
+      exchange_rate: currency.rate || currency.exchange_rate || 1
+    });
+  }
+
+  // Add USD as secondary currency if not exists
+  const usdExists = currencies.some(c => c.code === 'USD');
+  if (!usdExists) {
+    await tx.table('currencies').add({
+      code: 'USD',
+      name_ar: 'دولار أمريكي',
+      name_en: 'US Dollar',
+      symbol: '$',
+      exchange_rate: 1450, // Example rate: 1 USD = 1450 IQD
+      is_primary: 0,
+      is_active: 1,
+      created_at: new Date().toISOString(),
+      created_by: 'system'
+    });
+  }
+});
+
 // Encryption key (should be env variable in production)
 const ENCRYPTION_KEY = import.meta.env.VITE_ENCRYPTION_KEY || 'default-key-change-in-production';
 
