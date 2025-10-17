@@ -6,8 +6,10 @@
 import { lazy } from 'react';
 import { createHashRouter, Navigate } from 'react-router-dom';
 import MainLayout from '@presentation/layouts/MainLayout';
+import ProtectedRoute from './ProtectedRoute';
 
 // Lazy load all tab components
+const LoginPage = lazy(() => import('@features/auth/LoginPage'));
 const Dashboard = lazy(() => import('@features/dashboard/Dashboard'));
 const SalesTab = lazy(() => import('@features/sales/SalesTab'));
 const CustomersTab = lazy(() => import('@features/customers/CustomersTab'));
@@ -28,75 +30,97 @@ export const routes = [
     element: <Navigate to="/dashboard" replace />,
   },
   {
+    path: '/login',
+    element: <LoginPage />,
+  },
+  {
     path: '/dashboard',
     element: (
-      <MainLayout>
-        <Dashboard />
-      </MainLayout>
+      <ProtectedRoute>
+        <MainLayout>
+          <Dashboard />
+        </MainLayout>
+      </ProtectedRoute>
     ),
   },
   {
     path: '/sales',
     element: (
-      <MainLayout>
-        <SalesTab />
-      </MainLayout>
+      <ProtectedRoute>
+        <MainLayout>
+          <SalesTab />
+        </MainLayout>
+      </ProtectedRoute>
     ),
   },
   {
     path: '/customers',
     element: (
-      <MainLayout>
-        <CustomersTab />
-      </MainLayout>
+      <ProtectedRoute>
+        <MainLayout>
+          <CustomersTab />
+        </MainLayout>
+      </ProtectedRoute>
     ),
   },
   {
     path: '/suppliers',
     element: (
-      <MainLayout>
-        <SuppliersTab />
-      </MainLayout>
+      <ProtectedRoute>
+        <MainLayout>
+          <SuppliersTab />
+        </MainLayout>
+      </ProtectedRoute>
     ),
   },
   {
     path: '/inventory',
     element: (
-      <MainLayout>
-        <InventoryTab />
-      </MainLayout>
+      <ProtectedRoute>
+        <MainLayout>
+          <InventoryTab />
+        </MainLayout>
+      </ProtectedRoute>
     ),
   },
   {
     path: '/expenses',
     element: (
-      <MainLayout>
-        <ExpensesTab />
-      </MainLayout>
+      <ProtectedRoute>
+        <MainLayout>
+          <ExpensesTab />
+        </MainLayout>
+      </ProtectedRoute>
     ),
   },
   {
     path: '/payments',
     element: (
-      <MainLayout>
-        <PaymentsTab />
-      </MainLayout>
+      <ProtectedRoute>
+        <MainLayout>
+          <PaymentsTab />
+        </MainLayout>
+      </ProtectedRoute>
     ),
   },
   {
     path: '/reports',
     element: (
-      <MainLayout>
-        <ReportsTab />
-      </MainLayout>
+      <ProtectedRoute>
+        <MainLayout>
+          <ReportsTab />
+        </MainLayout>
+      </ProtectedRoute>
     ),
   },
   {
     path: '/settings',
     element: (
-      <MainLayout>
-        <SettingsTab />
-      </MainLayout>
+      <ProtectedRoute>
+        <MainLayout>
+          <SettingsTab />
+        </MainLayout>
+      </ProtectedRoute>
     ),
   },
   {

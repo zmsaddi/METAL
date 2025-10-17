@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '@state/hooks/useStores';
 import {
   Menu,
   MenuItem,
@@ -36,9 +37,10 @@ const UserMenu = ({ anchorEl, onClose }) => {
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
 
-  // Get current user from localStorage (TODO: Replace with proper auth system)
-  const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
-  const userName = currentUser.username || 'المستخدم';
+  // Get current user from auth store
+  const currentUser = useAuthStore(state => state.currentUser);
+  const logout = useAuthStore(state => state.logout);
+  const userName = currentUser?.username || 'المستخدم';
 
   const handleProfile = () => {
     navigate('/settings');
@@ -55,13 +57,15 @@ const UserMenu = ({ anchorEl, onClose }) => {
   };
 
   const handleLogoutConfirm = () => {
-    // Clear session
-    localStorage.removeItem('currentUser');
-    localStorage.removeItem('sessionStart');
-    localStorage.removeItem('lastActivity');
+    // Logout from auth store
+    logout();
 
-    // Reload to login screen
-    window.location.href = '/';
+    // Close dialogs
+    setLogoutDialogOpen(false);
+    onClose();
+
+    // Navigate to login
+    navigate('/login', { replace: true });
   };
 
   const handleLogoutCancel = () => {
