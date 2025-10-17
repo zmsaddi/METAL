@@ -1,9 +1,28 @@
-// src/features/reports/ReportsTab.jsx
+/**
+ * Reports Tab - Comprehensive Analytics & Reporting
+ * Refactored with repository pattern, loading states, and enhanced UI
+ */
+
 import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Card, CardContent, Grid, TextField, Button, Typography,
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Paper, Tabs, Tab, Divider, Chip, Alert
+  Box,
+  Card,
+  CardContent,
+  Grid,
+  TextField,
+  Button,
+  Typography,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Tabs,
+  Tab,
+  Chip,
+  Alert,
+  CircularProgress,
 } from '@mui/material';
 
 import AssessmentIcon from '@mui/icons-material/Assessment';
@@ -12,29 +31,34 @@ import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import TimelineIcon from '@mui/icons-material/Timeline';
-import BuildIcon from '@mui/icons-material/Build';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 
-import {
-  getAllSheets, getAllSales, getCustomers, getSuppliers,
-  getCustomerBalance, getSupplierBalance, getBaseCurrencyInfo,
-  getProfitBreakdown, getBestSellingMaterials, getBestSellingServices,
-  getPurchasesBySupplier, getPurchasesSummary
-} from '@services/database';
+import { useUIStore } from '@state/hooks/useStores';
+import batchesRepository from '@data/repositories/BatchesRepository';
+import sheetsRepository from '@data/repositories/SheetsRepository';
+import invoicesRepository from '@data/repositories/InvoicesRepository';
+import invoiceItemsRepository from '@data/repositories/InvoiceItemsRepository';
+import customersRepository from '@data/repositories/CustomersRepository';
+import suppliersRepository from '@data/repositories/SuppliersRepository';
+import paymentsRepository from '@data/repositories/PaymentsRepository';
+import expensesRepository from '@data/repositories/ExpensesRepository';
+import logger from '@services/logger';
 
-const fmt = (n) => Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+const fmt = (n) => Number(n ?? 0).toLocaleString('ar-EG', { maximumFractionDigits: 2 });
 
 export default function ReportsTab() {
+  const { showError } = useUIStore();
   const [tabValue, setTabValue] = useState(0);
-  const [baseCurrencyInfo, setBaseCurrencyInfo] = useState({ code: 'USD', symbol: '$' });
-  
-  // Date filters
+  const [loading, setLoading] = useState(true);
+
+  // Date filters - Default to current month
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
   // Data
+  const [batches, setBatches] = useState([]);
   const [sheets, setSheets] = useState([]);
-  const [sales, setSales] = useState([]);
+  const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
 
@@ -42,44 +66,95 @@ export default function ReportsTab() {
     loadData();
   }, []);
 
-  const loadData = () => {
-    const currInfo = getBaseCurrencyInfo();
-    setBaseCurrencyInfo(currInfo);
-    
-    setSheets(getAllSheets());
-    setSales(getAllSales());
-    setCustomers(getCustomers());
-    setSuppliers(getSuppliers());
-    
-    // Default: current month
-    const now = new Date();
-    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-    setDateFrom(firstDay.toISOString().split('T')[0]);
-    setDateTo(now.toISOString().split('T')[0]);
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      logger.info('[Reports] Loading data');
+
+      // Set default date range (current month)
+      const now = new Date();
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+      const fromDate = firstDay.toISOString().split('T')[0];
+      const toDate = now.toISOString().split('T')[0];
+      setDateFrom(fromDate);
+      setDateTo(toDate);
+
+      // Load all data in parallel
+      const [batchesData, sheetsData, invoicesData, customersData, suppliersData] =
+        await Promise.all([
+          batchesRepository.findAll(),
+          sheetsRepository.findAll(),
+          invoicesRepository.findAll(),
+          customersRepository.findAll(),
+          suppliersRepository.findAll(),
+        ]);
+
+      setBatches(batchesData);
+      setSheets(sheetsData);
+      setInvoices(invoicesData);
+      setCustomers(customersData);
+      setSuppliers(suppliersData);
+
+      logger.info('[Reports] Data loaded successfully');
+    } catch (error) {
+      logger.error('[Reports] Error loading data', error);
+      showError('فشل في تحميل بيانات التقارير');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Filtered sales by date
-  const filteredSales = useMemo(() => {
-    return sales.filter(s => {
-      if (dateFrom && s.sale_date < dateFrom) return false;
-      if (dateTo && s.sale_date > dateTo) return false;
+  // Filtered invoices by date
+  const filteredInvoices = useMemo(() => {
+    if (!dateFrom && !dateTo) return invoices;
+    return invoices.filter((inv) => {
+      const invDate = inv.invoice_date;
+      if (dateFrom && invDate < dateFrom) return false;
+      if (dateTo && invDate > dateTo) return false;
       return true;
     });
-  }, [sales, dateFrom, dateTo]);
+  }, [invoices, dateFrom, dateTo]);
+
+  const setDateRange = (type) => {
+    const now = new Date();
+    let from, to;
+
+    if (type === 'today') {
+      from = to = now.toISOString().split('T')[0];
+    } else if (type === 'month') {
+      from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+      to = now.toISOString().split('T')[0];
+    } else if (type === 'year') {
+      from = new Date(now.getFullYear(), 0, 1).toISOString().split('T')[0];
+      to = now.toISOString().split('T')[0];
+    }
+
+    setDateFrom(from);
+    setDateTo(to);
+  };
+
+  if (loading) {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="60vh">
+        <CircularProgress size={60} />
+      </Box>
+    );
+  }
 
   return (
     <Box>
+      {/* Header */}
       <Box sx={{ mb: 3 }}>
         <Typography variant="h4" fontWeight={700} gutterBottom>
           التقارير والتحليلات
         </Typography>
         <Typography variant="body1" color="text.secondary" fontSize="1.0625rem">
-          تقارير شاملة عن المخزون، المبيعات، المشتريات، الخدمات، والأرباح الدقيقة
+          تقارير شاملة عن المخزون، المبيعات، المشتريات، والحسابات
         </Typography>
       </Box>
 
       {/* Date Filter */}
-      <Card sx={{ borderRadius: 3, mb: 3 }}>
+      <Card sx={{ borderRadius: 3, mb: 3, boxShadow: 3 }}>
         <CardContent>
           <Grid container spacing={2} alignItems="center">
             <Grid item xs={12} md={3}>
@@ -90,6 +165,7 @@ export default function ReportsTab() {
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
                 InputLabelProps={{ shrink: true }}
+                sx={{ fontSize: '1rem' }}
               />
             </Grid>
             <Grid item xs={12} md={3}>
@@ -100,42 +176,32 @@ export default function ReportsTab() {
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
                 InputLabelProps={{ shrink: true }}
+                sx={{ fontSize: '1rem' }}
               />
             </Grid>
             <Grid item xs={12} md={6}>
-              <Box sx={{ display: 'flex', gap: 1 }}>
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                 <Button
                   variant="outlined"
                   size="large"
-                  onClick={() => {
-                    const now = new Date();
-                    setDateFrom(now.toISOString().split('T')[0]);
-                    setDateTo(now.toISOString().split('T')[0]);
-                  }}
+                  onClick={() => setDateRange('today')}
+                  sx={{ fontSize: '1rem' }}
                 >
                   اليوم
                 </Button>
                 <Button
                   variant="outlined"
                   size="large"
-                  onClick={() => {
-                    const now = new Date();
-                    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-                    setDateFrom(firstDay.toISOString().split('T')[0]);
-                    setDateTo(now.toISOString().split('T')[0]);
-                  }}
+                  onClick={() => setDateRange('month')}
+                  sx={{ fontSize: '1rem' }}
                 >
                   الشهر الحالي
                 </Button>
                 <Button
                   variant="outlined"
                   size="large"
-                  onClick={() => {
-                    const now = new Date();
-                    const firstDay = new Date(now.getFullYear(), 0, 1);
-                    setDateFrom(firstDay.toISOString().split('T')[0]);
-                    setDateTo(now.toISOString().split('T')[0]);
-                  }}
+                  onClick={() => setDateRange('year')}
+                  sx={{ fontSize: '1rem' }}
                 >
                   السنة الحالية
                 </Button>
@@ -146,7 +212,7 @@ export default function ReportsTab() {
       </Card>
 
       {/* Tabs */}
-      <Card sx={{ borderRadius: 3, mb: 3 }}>
+      <Card sx={{ borderRadius: 3, mb: 3, boxShadow: 3 }}>
         <Tabs
           value={tabValue}
           onChange={(e, newValue) => setTabValue(newValue)}
@@ -154,52 +220,64 @@ export default function ReportsTab() {
           scrollButtons="auto"
           sx={{ borderBottom: 1, borderColor: 'divider' }}
         >
-          <Tab 
-            icon={<InventoryIcon />} 
-            iconPosition="start" 
-            label={<Typography fontSize="1rem" fontWeight={600}>تقرير المخزون</Typography>}
+          <Tab
+            icon={<InventoryIcon />}
+            iconPosition="start"
+            label={
+              <Typography fontSize="1rem" fontWeight={600}>
+                تقرير المخزون
+              </Typography>
+            }
           />
-          <Tab 
-            icon={<ShoppingCartIcon />} 
-            iconPosition="start" 
-            label={<Typography fontSize="1rem" fontWeight={600}>تقرير المبيعات</Typography>}
+          <Tab
+            icon={<ShoppingCartIcon />}
+            iconPosition="start"
+            label={
+              <Typography fontSize="1rem" fontWeight={600}>
+                تقرير المبيعات
+              </Typography>
+            }
           />
-          <Tab 
-            icon={<LocalShippingIcon />} 
-            iconPosition="start" 
-            label={<Typography fontSize="1rem" fontWeight={600}>تقرير المشتريات</Typography>}
+          <Tab
+            icon={<LocalShippingIcon />}
+            iconPosition="start"
+            label={
+              <Typography fontSize="1rem" fontWeight={600}>
+                تقرير المشتريات
+              </Typography>
+            }
           />
-          <Tab 
-            icon={<BuildIcon />} 
-            iconPosition="start" 
-            label={<Typography fontSize="1rem" fontWeight={600}>الخدمات والمواد</Typography>}
+          <Tab
+            icon={<AccountBalanceIcon />}
+            iconPosition="start"
+            label={
+              <Typography fontSize="1rem" fontWeight={600}>
+                تقرير الحسابات
+              </Typography>
+            }
           />
-          <Tab 
-            icon={<TrendingUpIcon />} 
-            iconPosition="start" 
-            label={<Typography fontSize="1rem" fontWeight={600}>تقرير الأرباح</Typography>}
-          />
-          <Tab 
-            icon={<AccountBalanceIcon />} 
-            iconPosition="start" 
-            label={<Typography fontSize="1rem" fontWeight={600}>تقرير الحسابات</Typography>}
-          />
-          <Tab 
-            icon={<TimelineIcon />} 
-            iconPosition="start" 
-            label={<Typography fontSize="1rem" fontWeight={600}>ملخص النشاط</Typography>}
+          <Tab
+            icon={<TimelineIcon />}
+            iconPosition="start"
+            label={
+              <Typography fontSize="1rem" fontWeight={600}>
+                ملخص النشاط
+              </Typography>
+            }
           />
         </Tabs>
       </Card>
 
       {/* Tab Content */}
-      {tabValue === 0 && <InventoryReport sheets={sheets} baseCurrencyInfo={baseCurrencyInfo} />}
-      {tabValue === 1 && <SalesReport sales={filteredSales} baseCurrencyInfo={baseCurrencyInfo} dateFrom={dateFrom} dateTo={dateTo} />}
-      {tabValue === 2 && <PurchaseReport baseCurrencyInfo={baseCurrencyInfo} dateFrom={dateFrom} dateTo={dateTo} suppliers={suppliers} />}
-      {tabValue === 3 && <BestSellingReport baseCurrencyInfo={baseCurrencyInfo} dateFrom={dateFrom} dateTo={dateTo} />}
-      {tabValue === 4 && <ProfitReport baseCurrencyInfo={baseCurrencyInfo} dateFrom={dateFrom} dateTo={dateTo} />}
-      {tabValue === 5 && <AccountsReport customers={customers} suppliers={suppliers} baseCurrencyInfo={baseCurrencyInfo} />}
-      {tabValue === 6 && <ActivityReport sales={filteredSales} sheets={sheets} baseCurrencyInfo={baseCurrencyInfo} />}
+      {tabValue === 0 && <InventoryReport sheets={sheets} batches={batches} />}
+      {tabValue === 1 && (
+        <SalesReport invoices={filteredInvoices} dateFrom={dateFrom} dateTo={dateTo} />
+      )}
+      {tabValue === 2 && (
+        <PurchaseReport batches={batches} suppliers={suppliers} dateFrom={dateFrom} dateTo={dateTo} />
+      )}
+      {tabValue === 3 && <AccountsReport customers={customers} suppliers={suppliers} />}
+      {tabValue === 4 && <ActivityReport invoices={filteredInvoices} sheets={sheets} />}
     </Box>
   );
 }
@@ -207,25 +285,29 @@ export default function ReportsTab() {
 /* ────────────────────────────────────────────────────────────────
    1. تقرير المخزون
 ──────────────────────────────────────────────────────────────── */
-function InventoryReport({ sheets, baseCurrencyInfo }) {
+function InventoryReport({ sheets, batches }) {
   const stats = useMemo(() => {
-    const totalItems = sheets.reduce((sum, s) => sum + (s.total_quantity || 0), 0);
-    const totalValue = sheets.reduce((sum, s) => {
-      const qty = s.total_quantity || 0;
-      const avgPrice = ((s.min_price || 0) + (s.max_price || 0)) / 2;
-      const weight = qty * (s.weight_per_sheet_kg || 0);
-      return sum + (weight * avgPrice);
-    }, 0);
-    const lowStock = sheets.filter(s => s.total_quantity > 0 && s.total_quantity < 10);
-    const outOfStock = sheets.filter(s => s.total_quantity === 0);
+    const totalSheets = sheets.length;
+    const totalQuantity = sheets.reduce((sum, s) => sum + (s.quantity || 0), 0);
+    const inStock = sheets.filter((s) => s.quantity > 0).length;
+    const lowStock = sheets.filter((s) => s.quantity > 0 && s.quantity < 10).length;
+    const outOfStock = sheets.filter((s) => s.quantity === 0).length;
 
-    return { totalItems, totalValue, lowStock, outOfStock };
+    // Calculate total value (simplified - price_per_kg * weight * quantity)
+    const totalValue = sheets.reduce((sum, s) => {
+      const qty = s.quantity || 0;
+      const price = s.price_per_kg || 0;
+      const weight = s.weight_per_sheet_kg || 0;
+      return sum + qty * price * weight;
+    }, 0);
+
+    return { totalSheets, totalQuantity, inStock, lowStock, outOfStock, totalValue };
   }, [sheets]);
 
   const topItems = useMemo(() => {
     return [...sheets]
-      .filter(s => s.total_quantity > 0)
-      .sort((a, b) => b.total_quantity - a.total_quantity)
+      .filter((s) => s.quantity > 0)
+      .sort((a, b) => b.quantity - a.quantity)
       .slice(0, 10);
   }, [sheets]);
 
@@ -233,42 +315,92 @@ function InventoryReport({ sheets, baseCurrencyInfo }) {
     <Box>
       {/* Stats Cards */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'primary.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">إجمالي الأصناف</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                إجمالي الأصناف
+              </Typography>
               <Typography variant="h4" fontWeight={700} color="white">
-                {sheets.length}
+                {stats.totalSheets}
               </Typography>
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'success.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">إجمالي القطع</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                إجمالي القطع
+              </Typography>
               <Typography variant="h4" fontWeight={700} color="white">
-                {stats.totalItems}
+                {stats.totalQuantity}
               </Typography>
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'info.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">قيمة المخزون</Typography>
-              <Typography variant="h4" fontWeight={700} color="white">
-                {fmt(stats.totalValue)} {baseCurrencyInfo.symbol}
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                قيمة المخزون
+              </Typography>
+              <Typography variant="h5" fontWeight={700} color="white">
+                {fmt(stats.totalValue)} د.ع
               </Typography>
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'warning.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">مخزون منخفض</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                متوفر
+              </Typography>
               <Typography variant="h4" fontWeight={700} color="white">
-                {stats.lowStock.length}
+                {stats.inStock}
+              </Typography>
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+              boxShadow: 3,
+            }}
+          >
+            <CardContent>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                مخزون منخفض
+              </Typography>
+              <Typography variant="h4" fontWeight={700} color="white">
+                {stats.lowStock}
               </Typography>
             </CardContent>
           </Card>
@@ -276,19 +408,19 @@ function InventoryReport({ sheets, baseCurrencyInfo }) {
       </Grid>
 
       {/* Alerts */}
-      {stats.outOfStock.length > 0 && (
+      {stats.outOfStock > 0 && (
         <Alert severity="error" sx={{ mb: 2, fontSize: '1rem' }}>
-          يوجد {stats.outOfStock.length} صنف نفذ من المخزون
+          تحذير: يوجد {stats.outOfStock} صنف نفذ من المخزون
         </Alert>
       )}
-      {stats.lowStock.length > 0 && (
+      {stats.lowStock > 0 && (
         <Alert severity="warning" sx={{ mb: 2, fontSize: '1rem' }}>
-          يوجد {stats.lowStock.length} صنف بكمية أقل من 10 قطع
+          تنبيه: يوجد {stats.lowStock} صنف بكمية أقل من 10 قطع
         </Alert>
       )}
 
       {/* Top Items */}
-      <Card sx={{ borderRadius: 3, mb: 3 }}>
+      <Card sx={{ borderRadius: 3, boxShadow: 3 }}>
         <CardContent>
           <Typography variant="h6" fontWeight={700} gutterBottom>
             أكثر 10 أصناف مخزوناً
@@ -297,33 +429,79 @@ function InventoryReport({ sheets, baseCurrencyInfo }) {
             <Table size="small">
               <TableHead sx={{ bgcolor: 'grey.100' }}>
                 <TableRow>
-                  <TableCell><Typography fontWeight={700} fontSize="1rem">الكود</Typography></TableCell>
-                  <TableCell><Typography fontWeight={700} fontSize="1rem">النوع</Typography></TableCell>
-                  <TableCell><Typography fontWeight={700} fontSize="1rem">الأبعاد (مم)</Typography></TableCell>
-                  <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الكمية</Typography></TableCell>
-                  <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">سعر/كغ (أدنى)</Typography></TableCell>
+                  <TableCell>
+                    <Typography fontWeight={700} fontSize="1rem">
+                      الكود
+                    </Typography>
+                  </TableCell>
+                  <TableCell>
+                    <Typography fontWeight={700} fontSize="1rem">
+                      الأبعاد
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography fontWeight={700} fontSize="1rem">
+                      الكمية
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography fontWeight={700} fontSize="1rem">
+                      سعر/كغ
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography fontWeight={700} fontSize="1rem">
+                      الحالة
+                    </Typography>
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {topItems.map(item => (
-                  <TableRow key={item.id}>
-                    <TableCell><Typography fontSize="0.9375rem">{item.code}</Typography></TableCell>
-                    <TableCell><Typography fontSize="0.9375rem">{item.metal_name}</Typography></TableCell>
-                    <TableCell>
-                      <Typography fontSize="0.9375rem">
-                        {item.length_mm}×{item.width_mm}×{item.thickness_mm}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="center">
-                      <Chip label={item.total_quantity} color="primary" size="small" sx={{ fontSize: '0.875rem' }} />
-                    </TableCell>
-                    <TableCell align="center">
-                      <Typography fontSize="0.9375rem">
-                        {item.min_price ? fmt(item.min_price) : '—'}
+                {topItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} align="center">
+                      <Typography color="text.secondary" py={2} fontSize="1rem">
+                        لا توجد أصناف في المخزون
                       </Typography>
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : (
+                  topItems.map((item) => (
+                    <TableRow key={item.id} hover>
+                      <TableCell>
+                        <Typography fontSize="0.9375rem" fontWeight={600}>
+                          {item.code}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Typography fontSize="0.9375rem">
+                          {item.length_mm}×{item.width_mm}×{item.thickness_mm} مم
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="center">
+                        <Chip
+                          label={item.quantity}
+                          color="primary"
+                          size="small"
+                          sx={{ fontSize: '0.875rem', fontWeight: 600 }}
+                        />
+                      </TableCell>
+                      <TableCell align="center">
+                        <Typography fontSize="0.9375rem">
+                          {item.price_per_kg ? fmt(item.price_per_kg) : '—'}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="center">
+                        <Chip
+                          label={item.quantity < 10 ? 'منخفض' : 'جيد'}
+                          color={item.quantity < 10 ? 'warning' : 'success'}
+                          size="small"
+                          sx={{ fontSize: '0.875rem' }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </TableContainer>
@@ -336,77 +514,128 @@ function InventoryReport({ sheets, baseCurrencyInfo }) {
 /* ────────────────────────────────────────────────────────────────
    2. تقرير المبيعات
 ──────────────────────────────────────────────────────────────── */
-function SalesReport({ sales, baseCurrencyInfo, dateFrom, dateTo }) {
+function SalesReport({ invoices, dateFrom, dateTo }) {
   const stats = useMemo(() => {
-    const totalSales = sales.reduce((sum, s) => sum + (s.total_amount || 0), 0);
-    const totalPaid = sales.reduce((sum, s) => sum + (s.total_paid || 0), 0);
-    const totalRemaining = sales.reduce((sum, s) => sum + (s.remaining || 0), 0);
-    const count = sales.length;
+    const totalInvoices = invoices.length;
+    const totalSales = invoices.reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
+    const totalPaid = invoices.reduce((sum, inv) => sum + (inv.paid_amount || 0), 0);
+    const totalRemaining = totalSales - totalPaid;
+    const avgInvoiceValue = totalInvoices > 0 ? totalSales / totalInvoices : 0;
 
-    return { totalSales, totalPaid, totalRemaining, count };
-  }, [sales]);
+    return { totalInvoices, totalSales, totalPaid, totalRemaining, avgInvoiceValue };
+  }, [invoices]);
 
   const topCustomers = useMemo(() => {
     const customerMap = {};
-    sales.forEach(s => {
-      if (!s.customer_id) return;
-      if (!customerMap[s.customer_id]) {
-        customerMap[s.customer_id] = {
-          id: s.customer_id,
-          name: s.customer_name,
+    invoices.forEach((inv) => {
+      if (!inv.customer_id) return;
+      if (!customerMap[inv.customer_id]) {
+        customerMap[inv.customer_id] = {
+          id: inv.customer_id,
+          name: inv.customer_name || 'غير محدد',
           total: 0,
-          count: 0
+          count: 0,
         };
       }
-      customerMap[s.customer_id].total += s.total_amount;
-      customerMap[s.customer_id].count += 1;
+      customerMap[inv.customer_id].total += inv.total_amount || 0;
+      customerMap[inv.customer_id].count += 1;
     });
 
     return Object.values(customerMap)
       .sort((a, b) => b.total - a.total)
       .slice(0, 10);
-  }, [sales]);
+  }, [invoices]);
 
   return (
     <Box>
       {/* Stats Cards */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'primary.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">إجمالي المبيعات</Typography>
-              <Typography variant="h5" fontWeight={700} color="white">
-                {fmt(stats.totalSales)} {baseCurrencyInfo.symbol}
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                عدد الفواتير
+              </Typography>
+              <Typography variant="h4" fontWeight={700} color="white">
+                {stats.totalInvoices}
               </Typography>
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'success.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">المدفوع</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                إجمالي المبيعات
+              </Typography>
               <Typography variant="h5" fontWeight={700} color="white">
-                {fmt(stats.totalPaid)} {baseCurrencyInfo.symbol}
+                {fmt(stats.totalSales)} د.ع
               </Typography>
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'error.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">المتبقي</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                المدفوع
+              </Typography>
               <Typography variant="h5" fontWeight={700} color="white">
-                {fmt(stats.totalRemaining)} {baseCurrencyInfo.symbol}
+                {fmt(stats.totalPaid)} د.ع
               </Typography>
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'info.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">عدد الفواتير</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                المتبقي
+              </Typography>
               <Typography variant="h5" fontWeight={700} color="white">
-                {stats.count}
+                {fmt(stats.totalRemaining)} د.ع
+              </Typography>
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+              boxShadow: 3,
+            }}
+          >
+            <CardContent>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                متوسط الفاتورة
+              </Typography>
+              <Typography variant="h5" fontWeight={700} color="white">
+                {fmt(stats.avgInvoiceValue)} د.ع
               </Typography>
             </CardContent>
           </Card>
@@ -415,11 +644,11 @@ function SalesReport({ sales, baseCurrencyInfo, dateFrom, dateTo }) {
 
       {/* Period Info */}
       <Alert severity="info" sx={{ mb: 3, fontSize: '1rem' }}>
-        الفترة: {dateFrom} - {dateTo}
+        الفترة: من {dateFrom} إلى {dateTo}
       </Alert>
 
       {/* Top Customers */}
-      <Card sx={{ borderRadius: 3, mb: 3 }}>
+      <Card sx={{ borderRadius: 3, boxShadow: 3 }}>
         <CardContent>
           <Typography variant="h6" fontWeight={700} gutterBottom>
             أفضل 10 زبائن
@@ -428,26 +657,64 @@ function SalesReport({ sales, baseCurrencyInfo, dateFrom, dateTo }) {
             <Table size="small">
               <TableHead sx={{ bgcolor: 'grey.100' }}>
                 <TableRow>
-                  <TableCell><Typography fontWeight={700} fontSize="1rem">الزبون</Typography></TableCell>
-                  <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">عدد الفواتير</Typography></TableCell>
-                  <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">إجمالي المبيعات</Typography></TableCell>
+                  <TableCell>
+                    <Typography fontWeight={700} fontSize="1rem">
+                      الزبون
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography fontWeight={700} fontSize="1rem">
+                      عدد الفواتير
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography fontWeight={700} fontSize="1rem">
+                      إجمالي المبيعات
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography fontWeight={700} fontSize="1rem">
+                      متوسط الفاتورة
+                    </Typography>
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {topCustomers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={3} align="center">
-                      <Typography color="text.secondary" py={2} fontSize="1rem">لا توجد مبيعات</Typography>
+                    <TableCell colSpan={4} align="center">
+                      <Typography color="text.secondary" py={2} fontSize="1rem">
+                        لا توجد مبيعات في الفترة المحددة
+                      </Typography>
                     </TableCell>
                   </TableRow>
                 ) : (
-                  topCustomers.map(c => (
-                    <TableRow key={c.id}>
-                      <TableCell><Typography fontSize="0.9375rem">{c.name}</Typography></TableCell>
-                      <TableCell align="center"><Typography fontSize="0.9375rem">{c.count}</Typography></TableCell>
+                  topCustomers.map((c, index) => (
+                    <TableRow key={c.id} hover>
+                      <TableCell>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Chip
+                            label={index + 1}
+                            size="small"
+                            color="primary"
+                            sx={{ fontSize: '0.875rem' }}
+                          />
+                          <Typography fontSize="0.9375rem" fontWeight={600}>
+                            {c.name}
+                          </Typography>
+                        </Box>
+                      </TableCell>
+                      <TableCell align="center">
+                        <Typography fontSize="0.9375rem">{c.count}</Typography>
+                      </TableCell>
                       <TableCell align="center">
                         <Typography fontWeight={600} color="primary" fontSize="0.9375rem">
-                          {fmt(c.total)} {baseCurrencyInfo.symbol}
+                          {fmt(c.total)} د.ع
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="center">
+                        <Typography fontSize="0.9375rem">
+                          {fmt(c.total / c.count)} د.ع
                         </Typography>
                       </TableCell>
                     </TableRow>
@@ -463,54 +730,122 @@ function SalesReport({ sales, baseCurrencyInfo, dateFrom, dateTo }) {
 }
 
 /* ────────────────────────────────────────────────────────────────
-   3. تقرير المشتريات - NEW
+   3. تقرير المشتريات
 ──────────────────────────────────────────────────────────────── */
-function PurchaseReport({ baseCurrencyInfo, dateFrom, dateTo, suppliers }) {
-  const [selectedSupplier, setSelectedSupplier] = useState('');
-  
-  const summary = useMemo(() => getPurchasesSummary(dateFrom, dateTo), [dateFrom, dateTo]);
-  const purchases = useMemo(() => getPurchasesBySupplier(selectedSupplier || null, dateFrom, dateTo), [selectedSupplier, dateFrom, dateTo]);
+function PurchaseReport({ batches, suppliers, dateFrom, dateTo }) {
+  const filteredBatches = useMemo(() => {
+    if (!dateFrom && !dateTo) return batches;
+    return batches.filter((batch) => {
+      const batchDate = batch.received_date;
+      if (dateFrom && batchDate < dateFrom) return false;
+      if (dateTo && batchDate > dateTo) return false;
+      return true;
+    });
+  }, [batches, dateFrom, dateTo]);
+
+  const stats = useMemo(() => {
+    const totalBatches = filteredBatches.length;
+    const totalCost = filteredBatches.reduce((sum, b) => sum + (b.total_cost || 0), 0);
+    const totalQuantity = filteredBatches.reduce((sum, b) => sum + (b.quantity || 0), 0);
+    const avgBatchCost = totalBatches > 0 ? totalCost / totalBatches : 0;
+
+    return { totalBatches, totalCost, totalQuantity, avgBatchCost };
+  }, [filteredBatches]);
+
+  const bySupplier = useMemo(() => {
+    const supplierMap = {};
+    filteredBatches.forEach((batch) => {
+      const supplierId = batch.supplier_id;
+      if (!supplierMap[supplierId]) {
+        const supplier = suppliers.find((s) => s.id === supplierId);
+        supplierMap[supplierId] = {
+          id: supplierId,
+          name: supplier?.name || 'غير محدد',
+          count: 0,
+          totalCost: 0,
+          totalQuantity: 0,
+        };
+      }
+      supplierMap[supplierId].count += 1;
+      supplierMap[supplierId].totalCost += batch.total_cost || 0;
+      supplierMap[supplierId].totalQuantity += batch.quantity || 0;
+    });
+
+    return Object.values(supplierMap).sort((a, b) => b.totalCost - a.totalCost);
+  }, [filteredBatches, suppliers]);
 
   return (
     <Box>
       {/* Stats Cards */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'primary.main' }}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">إجمالي المشتريات</Typography>
-              <Typography variant="h5" fontWeight={700} color="white">
-                {fmt(summary.total_cost)} {baseCurrencyInfo.symbol}
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                عدد الدفعات
+              </Typography>
+              <Typography variant="h4" fontWeight={700} color="white">
+                {stats.totalBatches}
               </Typography>
             </CardContent>
           </Card>
         </Grid>
         <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'success.main' }}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">عدد الدفعات</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                إجمالي التكلفة
+              </Typography>
               <Typography variant="h5" fontWeight={700} color="white">
-                {summary.total_purchases}
+                {fmt(stats.totalCost)} د.ع
               </Typography>
             </CardContent>
           </Card>
         </Grid>
         <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'info.main' }}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">إجمالي الكمية</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                إجمالي الكمية
+              </Typography>
               <Typography variant="h5" fontWeight={700} color="white">
-                {summary.total_quantity} قطعة
+                {stats.totalQuantity} قطعة
               </Typography>
             </CardContent>
           </Card>
         </Grid>
         <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'warning.main' }}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">عدد الموردين</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                متوسط تكلفة الدفعة
+              </Typography>
               <Typography variant="h5" fontWeight={700} color="white">
-                {summary.by_supplier.length}
+                {fmt(stats.avgBatchCost)} د.ع
               </Typography>
             </CardContent>
           </Card>
@@ -519,177 +854,90 @@ function PurchaseReport({ baseCurrencyInfo, dateFrom, dateTo, suppliers }) {
 
       {/* Period Info */}
       <Alert severity="info" sx={{ mb: 3, fontSize: '1rem' }}>
-        الفترة: {dateFrom} - {dateTo}
+        الفترة: من {dateFrom} إلى {dateTo}
       </Alert>
 
-      {/* Filters */}
-      <Card sx={{ borderRadius: 3, mb: 3 }}>
-        <CardContent>
-          <Grid container spacing={2}>
-            <Grid item xs={12} md={6}>
-              <TextField
-                select
-                fullWidth
-                label="تصفية حسب المورد"
-                value={selectedSupplier}
-                onChange={(e) => setSelectedSupplier(e.target.value)}
-                SelectProps={{ native: true }}
-              >
-                <option value="">جميع الموردين</option>
-                {suppliers.map(s => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </TextField>
-            </Grid>
-          </Grid>
-        </CardContent>
-      </Card>
-
-      <Grid container spacing={3}>
-        {/* By Supplier */}
-        <Grid item xs={12} md={6}>
-          <Card sx={{ borderRadius: 3 }}>
-            <CardContent>
-              <Typography variant="h6" fontWeight={700} gutterBottom>
-                المشتريات حسب المورد
-              </Typography>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead sx={{ bgcolor: 'grey.100' }}>
-                    <TableRow>
-                      <TableCell><Typography fontWeight={700} fontSize="1rem">المورد</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الدفعات</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الكمية</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">التكلفة</Typography></TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {summary.by_supplier.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={4} align="center">
-                          <Typography color="text.secondary" py={2} fontSize="1rem">لا توجد مشتريات</Typography>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      summary.by_supplier.map((item, idx) => (
-                        <TableRow key={idx}>
-                          <TableCell><Typography fontSize="0.9375rem">{item.supplier_name}</Typography></TableCell>
-                          <TableCell align="center"><Typography fontSize="0.9375rem">{item.purchase_count}</Typography></TableCell>
-                          <TableCell align="center"><Typography fontSize="0.9375rem">{item.total_quantity}</Typography></TableCell>
-                          <TableCell align="center">
-                            <Typography fontWeight={600} color="primary" fontSize="0.9375rem">
-                              {fmt(item.total_cost)} {baseCurrencyInfo.symbol}
-                            </Typography>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* By Material */}
-        <Grid item xs={12} md={6}>
-          <Card sx={{ borderRadius: 3 }}>
-            <CardContent>
-              <Typography variant="h6" fontWeight={700} gutterBottom>
-                المشتريات حسب المادة
-              </Typography>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead sx={{ bgcolor: 'grey.100' }}>
-                    <TableRow>
-                      <TableCell><Typography fontWeight={700} fontSize="1rem">المادة</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الدفعات</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الكمية</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">التكلفة</Typography></TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {summary.by_material.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={4} align="center">
-                          <Typography color="text.secondary" py={2} fontSize="1rem">لا توجد مشتريات</Typography>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      summary.by_material.map((item, idx) => (
-                        <TableRow key={idx}>
-                          <TableCell><Typography fontSize="0.9375rem">{item.metal_name}</Typography></TableCell>
-                          <TableCell align="center"><Typography fontSize="0.9375rem">{item.purchase_count}</Typography></TableCell>
-                          <TableCell align="center"><Typography fontSize="0.9375rem">{item.total_quantity}</Typography></TableCell>
-                          <TableCell align="center">
-                            <Typography fontWeight={600} color="secondary.main" fontSize="0.9375rem">
-                              {fmt(item.total_cost)} {baseCurrencyInfo.symbol}
-                            </Typography>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-
-      {/* Recent Purchases */}
-      <Card sx={{ borderRadius: 3, mt: 3 }}>
+      {/* By Supplier */}
+      <Card sx={{ borderRadius: 3, boxShadow: 3 }}>
         <CardContent>
           <Typography variant="h6" fontWeight={700} gutterBottom>
-            تفاصيل المشتريات
+            المشتريات حسب المورد
           </Typography>
           <TableContainer>
             <Table size="small">
               <TableHead sx={{ bgcolor: 'grey.100' }}>
                 <TableRow>
-                  <TableCell><Typography fontWeight={700} fontSize="1rem">التاريخ</Typography></TableCell>
-                  <TableCell><Typography fontWeight={700} fontSize="1rem">المورد</Typography></TableCell>
-                  <TableCell><Typography fontWeight={700} fontSize="1rem">الكود</Typography></TableCell>
-                  <TableCell><Typography fontWeight={700} fontSize="1rem">المادة</Typography></TableCell>
-                  <TableCell><Typography fontWeight={700} fontSize="1rem">الأبعاد</Typography></TableCell>
-                  <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الكمية</Typography></TableCell>
-                  <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">المتبقي</Typography></TableCell>
-                  <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">السعر/كغ</Typography></TableCell>
-                  <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">التكلفة</Typography></TableCell>
+                  <TableCell>
+                    <Typography fontWeight={700} fontSize="1rem">
+                      المورد
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography fontWeight={700} fontSize="1rem">
+                      عدد الدفعات
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography fontWeight={700} fontSize="1rem">
+                      الكمية
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography fontWeight={700} fontSize="1rem">
+                      التكلفة الإجمالية
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="center">
+                    <Typography fontWeight={700} fontSize="1rem">
+                      متوسط التكلفة
+                    </Typography>
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {purchases.length === 0 ? (
+                {bySupplier.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} align="center">
-                      <Typography color="text.secondary" py={2} fontSize="1rem">لا توجد مشتريات</Typography>
+                    <TableCell colSpan={5} align="center">
+                      <Typography color="text.secondary" py={2} fontSize="1rem">
+                        لا توجد مشتريات في الفترة المحددة
+                      </Typography>
                     </TableCell>
                   </TableRow>
                 ) : (
-                  purchases.slice(0, 20).map((p) => (
-                    <TableRow key={p.id}>
-                      <TableCell><Typography fontSize="0.9375rem">{p.received_date}</Typography></TableCell>
-                      <TableCell><Typography fontSize="0.9375rem">{p.supplier_name}</Typography></TableCell>
-                      <TableCell><Typography fontSize="0.9375rem" fontWeight={600}>{p.sheet_code}</Typography></TableCell>
-                      <TableCell><Typography fontSize="0.9375rem">{p.metal_name}</Typography></TableCell>
-                      <TableCell><Typography fontSize="0.9375rem">{p.dimensions}</Typography></TableCell>
-                      <TableCell align="center"><Typography fontSize="0.9375rem">{p.quantity_original}</Typography></TableCell>
+                  bySupplier.map((supplier, index) => (
+                    <TableRow key={supplier.id} hover>
+                      <TableCell>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                          <Chip
+                            label={index + 1}
+                            size="small"
+                            color="secondary"
+                            sx={{ fontSize: '0.875rem' }}
+                          />
+                          <Typography fontSize="0.9375rem" fontWeight={600}>
+                            {supplier.name}
+                          </Typography>
+                        </Box>
+                      </TableCell>
                       <TableCell align="center">
-                        <Chip 
-                          label={p.quantity_remaining} 
-                          size="small" 
-                          color={p.quantity_remaining > 0 ? 'success' : 'default'}
+                        <Typography fontSize="0.9375rem">{supplier.count}</Typography>
+                      </TableCell>
+                      <TableCell align="center">
+                        <Chip
+                          label={supplier.totalQuantity}
+                          size="small"
+                          color="primary"
                           sx={{ fontSize: '0.875rem' }}
                         />
                       </TableCell>
                       <TableCell align="center">
-                        <Typography fontSize="0.9375rem">
-                          {p.price_per_kg ? fmt(p.price_per_kg) : '—'}
+                        <Typography fontWeight={600} color="error" fontSize="0.9375rem">
+                          {fmt(supplier.totalCost)} د.ع
                         </Typography>
                       </TableCell>
                       <TableCell align="center">
-                        <Typography fontWeight={600} fontSize="0.9375rem">
-                          {p.total_cost ? fmt(p.total_cost) : '—'} {baseCurrencyInfo.symbol}
+                        <Typography fontSize="0.9375rem">
+                          {fmt(supplier.totalCost / supplier.count)} د.ع
                         </Typography>
                       </TableCell>
                     </TableRow>
@@ -705,225 +953,18 @@ function PurchaseReport({ baseCurrencyInfo, dateFrom, dateTo, suppliers }) {
 }
 
 /* ────────────────────────────────────────────────────────────────
-   4. أفضل المبيعات (مواد وخدمات منفصل)
+   4. تقرير الحسابات
 ──────────────────────────────────────────────────────────────── */
-function BestSellingReport({ baseCurrencyInfo, dateFrom, dateTo }) {
-  const bestMaterials = useMemo(() => getBestSellingMaterials(dateFrom, dateTo, 10), [dateFrom, dateTo]);
-  const bestServices  = useMemo(() => getBestSellingServices(dateFrom, dateTo, 10), [dateFrom, dateTo]);
-
-  return (
-    <Box>
-      <Grid container spacing={3}>
-        {/* Materials */}
-        <Grid item xs={12} md={7}>
-          <Card sx={{ borderRadius: 3 }}>
-            <CardContent>
-              <Typography variant="h6" fontWeight={700} gutterBottom>
-                أفضل 10 مواد مبيعاً
-              </Typography>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead sx={{ bgcolor: 'grey.100' }}>
-                    <TableRow>
-                      <TableCell><Typography fontWeight={700} fontSize="1rem">الكود</Typography></TableCell>
-                      <TableCell><Typography fontWeight={700} fontSize="1rem">الأبعاد (مم)</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الكمية</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الإيراد</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">التكلفة</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الربح</Typography></TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {bestMaterials.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={6} align="center">
-                          <Typography color="text.secondary" py={2} fontSize="1rem">لا توجد بيانات</Typography>
-                        </TableCell>
-                      </TableRow>
-                    ) : bestMaterials.map((m) => (
-                      <TableRow key={m.sheet_id}>
-                        <TableCell><Typography fontSize="0.9375rem">{m.code}</Typography></TableCell>
-                        <TableCell><Typography fontSize="0.9375rem">{m.length_mm}×{m.width_mm}×{m.thickness_mm}</Typography></TableCell>
-                        <TableCell align="center">
-                          <Chip label={m.quantity} size="small" color="primary" sx={{ fontSize: '0.875rem' }} />
-                        </TableCell>
-                        <TableCell align="center"><Typography fontSize="0.9375rem">{fmt(m.revenue)} {baseCurrencyInfo.symbol}</Typography></TableCell>
-                        <TableCell align="center"><Typography fontSize="0.9375rem">{fmt(m.cogs)} {baseCurrencyInfo.symbol}</Typography></TableCell>
-                        <TableCell align="center">
-                          <Typography fontWeight={700} color={(m.profit >= 0) ? 'success.main' : 'error'} fontSize="0.9375rem">
-                            {fmt(m.profit)} {baseCurrencyInfo.symbol}
-                          </Typography>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Services */}
-        <Grid item xs={12} md={5}>
-          <Card sx={{ borderRadius: 3 }}>
-            <CardContent>
-              <Typography variant="h6" fontWeight={700} gutterBottom>
-                أفضل 10 خدمات مبيعاً
-              </Typography>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead sx={{ bgcolor: 'grey.100' }}>
-                    <TableRow>
-                      <TableCell><Typography fontWeight={700} fontSize="1rem">الخدمة</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الكمية</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الإيراد</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">التكلفة</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الربح</Typography></TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {bestServices.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={5} align="center">
-                          <Typography color="text.secondary" py={2} fontSize="1rem">لا توجد بيانات</Typography>
-                        </TableCell>
-                      </TableRow>
-                    ) : bestServices.map((s) => (
-                      <TableRow key={s.service_type_id ?? s.name_ar}>
-                        <TableCell><Typography fontSize="0.9375rem">{s.name_ar}</Typography></TableCell>
-                        <TableCell align="center">
-                          <Chip label={s.quantity} size="small" color="secondary" sx={{ fontSize: '0.875rem' }} />
-                        </TableCell>
-                        <TableCell align="center"><Typography fontSize="0.9375rem">{fmt(s.revenue)} {baseCurrencyInfo.symbol}</Typography></TableCell>
-                        <TableCell align="center"><Typography fontSize="0.9375rem">{fmt(s.cost)} {baseCurrencyInfo.symbol}</Typography></TableCell>
-                        <TableCell align="center">
-                          <Typography fontWeight={700} color={(s.profit >= 0) ? 'success.main' : 'error'} fontSize="0.9375rem">
-                            {fmt(s.profit)} {baseCurrencyInfo.symbol}
-                          </Typography>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-              <Alert severity="info" sx={{ mt: 2, fontSize: '0.9375rem' }}>
-                ملاحظة: تكلفة الخدمات تُقرأ من تكلفة السطر أو <b>التكلفة الافتراضية</b> في إعدادات نوع الخدمة.
-              </Alert>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-    </Box>
-  );
-}
-
-/* ────────────────────────────────────────────────────────────────
-   5. تقرير الأرباح (دقيق)
-──────────────────────────────────────────────────────────────── */
-function ProfitReport({ baseCurrencyInfo, dateFrom, dateTo }) {
-  const pb = useMemo(() => getProfitBreakdown(dateFrom, dateTo), [dateFrom, dateTo]);
-  const matMargin = pb.materials.revenue > 0 ? (pb.materials.gross / pb.materials.revenue) * 100 : 0;
-  const srvMargin = pb.services.revenue  > 0 ? (pb.services.gross  / pb.services.revenue)  * 100 : 0;
-  const totalMargin = pb.total.revenue   > 0 ? (pb.total.gross     / pb.total.revenue)     * 100 : 0;
-
-  return (
-    <Box>
-      <Alert severity="success" sx={{ mb: 3, fontSize: '1rem' }}>
-        تم احتساب الأرباح بدقة باستخدام FIFO للمواد وتكلفة فعلية للخدمات.
-      </Alert>
-
-      <Grid container spacing={2}>
-        {/* Materials */}
-        <Grid item xs={12} md={4}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'primary.main' }}>
-            <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">إيراد المواد</Typography>
-              <Typography variant="h5" fontWeight={700} color="white">
-                {fmt(pb.materials.revenue)} {baseCurrencyInfo.symbol}
-              </Typography>
-              <Divider sx={{ my: 1, borderColor: 'rgba(255,255,255,0.25)' }} />
-              <Typography variant="body2" color="white" fontSize="0.9375rem">تكلفة المواد (COGS)</Typography>
-              <Typography variant="h6" fontWeight={700} color="white">
-                {fmt(pb.materials.cogs)} {baseCurrencyInfo.symbol}
-              </Typography>
-              <Divider sx={{ my: 1, borderColor: 'rgba(255,255,255,0.25)' }} />
-              <Typography variant="body2" color="white" fontSize="0.9375rem">ربح المواد</Typography>
-              <Typography variant="h6" fontWeight={700} color="white">
-                {fmt(pb.materials.gross)} {baseCurrencyInfo.symbol} ({fmt(matMargin)}%)
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Services */}
-        <Grid item xs={12} md={4}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'secondary.main' }}>
-            <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">إيراد الخدمات</Typography>
-              <Typography variant="h5" fontWeight={700} color="white">
-                {fmt(pb.services.revenue)} {baseCurrencyInfo.symbol}
-              </Typography>
-              <Divider sx={{ my: 1, borderColor: 'rgba(255,255,255,0.25)' }} />
-              <Typography variant="body2" color="white" fontSize="0.9375rem">تكلفة الخدمات</Typography>
-              <Typography variant="h6" fontWeight={700} color="white">
-                {fmt(pb.services.cost)} {baseCurrencyInfo.symbol}
-              </Typography>
-              <Divider sx={{ my: 1, borderColor: 'rgba(255,255,255,0.25)' }} />
-              <Typography variant="body2" color="white" fontSize="0.9375rem">ربح الخدمات</Typography>
-              <Typography variant="h6" fontWeight={700} color="white">
-                {fmt(pb.services.gross)} {baseCurrencyInfo.symbol} ({fmt(srvMargin)}%)
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Total */}
-        <Grid item xs={12} md={4}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'success.main' }}>
-            <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">إجمالي الإيرادات</Typography>
-              <Typography variant="h5" fontWeight={700} color="white">
-                {fmt(pb.total.revenue)} {baseCurrencyInfo.symbol}
-              </Typography>
-              <Divider sx={{ my: 1, borderColor: 'rgba(255,255,255,0.25)' }} />
-              <Typography variant="body2" color="white" fontSize="0.9375rem">إجمالي التكلفة</Typography>
-              <Typography variant="h6" fontWeight={700} color="white">
-                {fmt(pb.total.cost)} {baseCurrencyInfo.symbol}
-              </Typography>
-              <Divider sx={{ my: 1, borderColor: 'rgba(255,255,255,0.25)' }} />
-              <Typography variant="body2" color="white" fontSize="0.9375rem">إجمالي الربح</Typography>
-              <Typography variant="h6" fontWeight={700} color="white">
-                {fmt(pb.total.gross)} {baseCurrencyInfo.symbol} ({fmt(totalMargin)}%)
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-    </Box>
-  );
-}
-
-/* ────────────────────────────────────────────────────────────────
-   6. تقرير الحسابات
-──────────────────────────────────────────────────────────────── */
-function AccountsReport({ customers, suppliers, baseCurrencyInfo }) {
+function AccountsReport({ customers, suppliers }) {
   const customerBalances = useMemo(() => {
     return customers
-      .map(c => ({
-        ...c,
-        balance: getCustomerBalance(c.id)
-      }))
-      .filter(c => c.balance > 0)
+      .filter((c) => c.balance > 0)
       .sort((a, b) => b.balance - a.balance);
   }, [customers]);
 
   const supplierBalances = useMemo(() => {
     return suppliers
-      .map(s => ({
-        ...s,
-        balance: getSupplierBalance(s.id)
-      }))
-      .filter(s => s.balance > 0)
+      .filter((s) => s.balance > 0)
       .sort((a, b) => b.balance - a.balance);
   }, [suppliers]);
 
@@ -937,34 +978,70 @@ function AccountsReport({ customers, suppliers, baseCurrencyInfo }) {
 
   return (
     <Box>
-      {/* Stats */}
+      {/* Stats Cards */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} md={4}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'error.main' }}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">ذمم الزبائن</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                ذمم الزبائن (لنا)
+              </Typography>
               <Typography variant="h5" fontWeight={700} color="white">
-                {fmt(stats.totalReceivables)} {baseCurrencyInfo.symbol}
+                {fmt(stats.totalReceivables)} د.ع
+              </Typography>
+              <Typography variant="caption" color="white" sx={{ opacity: 0.9 }}>
+                {customerBalances.length} زبون مدين
               </Typography>
             </CardContent>
           </Card>
         </Grid>
         <Grid item xs={12} md={4}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'warning.main' }}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">ذمم الموردين</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                ذمم الموردين (علينا)
+              </Typography>
               <Typography variant="h5" fontWeight={700} color="white">
-                {fmt(stats.totalPayables)} {baseCurrencyInfo.symbol}
+                {fmt(stats.totalPayables)} د.ع
+              </Typography>
+              <Typography variant="caption" color="white" sx={{ opacity: 0.9 }}>
+                {supplierBalances.length} مورد دائن
               </Typography>
             </CardContent>
           </Card>
         </Grid>
         <Grid item xs={12} md={4}>
-          <Card sx={{ borderRadius: 3, bgcolor: stats.netPosition >= 0 ? 'success.main' : 'error.main' }}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background:
+                stats.netPosition >= 0
+                  ? 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)'
+                  : 'linear-gradient(135deg, #f5576c 0%, #f093fb 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">صافي المركز المالي</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                صافي المركز المالي
+              </Typography>
               <Typography variant="h5" fontWeight={700} color="white">
-                {fmt(stats.netPosition)} {baseCurrencyInfo.symbol}
+                {fmt(Math.abs(stats.netPosition))} د.ع
+              </Typography>
+              <Typography variant="caption" color="white" sx={{ opacity: 0.9 }}>
+                {stats.netPosition >= 0 ? 'رصيد إيجابي' : 'رصيد سلبي'}
               </Typography>
             </CardContent>
           </Card>
@@ -972,35 +1049,57 @@ function AccountsReport({ customers, suppliers, baseCurrencyInfo }) {
       </Grid>
 
       <Grid container spacing={3}>
-        {/* Top Debtors */}
+        {/* Top Customer Debtors */}
         <Grid item xs={12} md={6}>
-          <Card sx={{ borderRadius: 3 }}>
+          <Card sx={{ borderRadius: 3, boxShadow: 3 }}>
             <CardContent>
               <Typography variant="h6" fontWeight={700} gutterBottom>
-                أكبر الزبائن المدينين
+                أكبر الزبائن المدينين (لنا)
               </Typography>
               <TableContainer>
                 <Table size="small">
                   <TableHead sx={{ bgcolor: 'grey.100' }}>
                     <TableRow>
-                      <TableCell><Typography fontWeight={700} fontSize="1rem">الزبون</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الرصيد</Typography></TableCell>
+                      <TableCell>
+                        <Typography fontWeight={700} fontSize="1rem">
+                          الزبون
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="center">
+                        <Typography fontWeight={700} fontSize="1rem">
+                          الرصيد
+                        </Typography>
+                      </TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {customerBalances.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={2} align="center">
-                          <Typography color="text.secondary" py={2} fontSize="1rem">لا توجد ديون</Typography>
+                          <Typography color="text.secondary" py={2} fontSize="1rem">
+                            لا توجد ديون على الزبائن
+                          </Typography>
                         </TableCell>
                       </TableRow>
                     ) : (
-                      customerBalances.slice(0, 10).map(c => (
-                        <TableRow key={c.id}>
-                          <TableCell><Typography fontSize="0.9375rem">{c.name}</Typography></TableCell>
+                      customerBalances.slice(0, 10).map((c, index) => (
+                        <TableRow key={c.id} hover>
+                          <TableCell>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Chip
+                                label={index + 1}
+                                size="small"
+                                color="error"
+                                sx={{ fontSize: '0.875rem' }}
+                              />
+                              <Typography fontSize="0.9375rem" fontWeight={600}>
+                                {c.name}
+                              </Typography>
+                            </Box>
+                          </TableCell>
                           <TableCell align="center">
                             <Typography fontWeight={600} color="error" fontSize="0.9375rem">
-                              {fmt(c.balance)} {baseCurrencyInfo.symbol}
+                              {fmt(c.balance)} د.ع
                             </Typography>
                           </TableCell>
                         </TableRow>
@@ -1013,35 +1112,57 @@ function AccountsReport({ customers, suppliers, baseCurrencyInfo }) {
           </Card>
         </Grid>
 
-        {/* Top Creditors */}
+        {/* Top Supplier Creditors */}
         <Grid item xs={12} md={6}>
-          <Card sx={{ borderRadius: 3 }}>
+          <Card sx={{ borderRadius: 3, boxShadow: 3 }}>
             <CardContent>
               <Typography variant="h6" fontWeight={700} gutterBottom>
-                أكبر الموردين الدائنين
+                أكبر الموردين الدائنين (علينا)
               </Typography>
               <TableContainer>
                 <Table size="small">
                   <TableHead sx={{ bgcolor: 'grey.100' }}>
                     <TableRow>
-                      <TableCell><Typography fontWeight={700} fontSize="1rem">المورد</Typography></TableCell>
-                      <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الرصيد</Typography></TableCell>
+                      <TableCell>
+                        <Typography fontWeight={700} fontSize="1rem">
+                          المورد
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="center">
+                        <Typography fontWeight={700} fontSize="1rem">
+                          الرصيد
+                        </Typography>
+                      </TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {supplierBalances.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={2} align="center">
-                          <Typography color="text.secondary" py={2} fontSize="1rem">لا توجد ديون</Typography>
+                          <Typography color="text.secondary" py={2} fontSize="1rem">
+                            لا توجد ديون على الموردين
+                          </Typography>
                         </TableCell>
                       </TableRow>
                     ) : (
-                      supplierBalances.slice(0, 10).map(s => (
-                        <TableRow key={s.id}>
-                          <TableCell><Typography fontSize="0.9375rem">{s.name}</Typography></TableCell>
+                      supplierBalances.slice(0, 10).map((s, index) => (
+                        <TableRow key={s.id} hover>
+                          <TableCell>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Chip
+                                label={index + 1}
+                                size="small"
+                                color="warning"
+                                sx={{ fontSize: '0.875rem' }}
+                              />
+                              <Typography fontSize="0.9375rem" fontWeight={600}>
+                                {s.name}
+                              </Typography>
+                            </Box>
+                          </TableCell>
                           <TableCell align="center">
                             <Typography fontWeight={600} color="warning.main" fontSize="0.9375rem">
-                              {fmt(s.balance)} {baseCurrencyInfo.symbol}
+                              {fmt(s.balance)} د.ع
                             </Typography>
                           </TableCell>
                         </TableRow>
@@ -1059,67 +1180,129 @@ function AccountsReport({ customers, suppliers, baseCurrencyInfo }) {
 }
 
 /* ────────────────────────────────────────────────────────────────
-   7. ملخص النشاط
+   5. ملخص النشاط
 ──────────────────────────────────────────────────────────────── */
-function ActivityReport({ sales, sheets, baseCurrencyInfo }) {
+function ActivityReport({ invoices, sheets }) {
   const stats = useMemo(() => {
-    const totalSales = sales.length;
-    const totalItems = sheets.reduce((sum, s) => sum + (s.total_quantity || 0), 0);
-    const avgSaleValue = totalSales > 0
-      ? sales.reduce((sum, s) => sum + s.total_amount, 0) / totalSales
-      : 0;
+    const totalInvoices = invoices.length;
+    const totalSales = invoices.reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
+    const totalPaid = invoices.reduce((sum, inv) => sum + (inv.paid_amount || 0), 0);
+    const avgInvoiceValue = totalInvoices > 0 ? totalSales / totalInvoices : 0;
+    const collectionRate = totalSales > 0 ? (totalPaid / totalSales) * 100 : 0;
+    const totalItems = sheets.reduce((sum, s) => sum + (s.quantity || 0), 0);
 
-    const totalAmount = sales.reduce((sum, s) => sum + s.total_amount, 0);
-    const totalPaid = sales.reduce((sum, s) => sum + s.total_paid, 0);
-    const collectionRate = totalAmount > 0 ? (totalPaid / totalAmount) * 100 : 0;
-
-    return { totalSales, totalItems, avgSaleValue, collectionRate };
-  }, [sales, sheets]);
+    return { totalInvoices, totalSales, avgInvoiceValue, collectionRate, totalItems };
+  }, [invoices, sheets]);
 
   return (
     <Box>
       <Grid container spacing={2}>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'primary.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">عدد الفواتير</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                عدد الفواتير
+              </Typography>
               <Typography variant="h4" fontWeight={700} color="white">
-                {stats.totalSales}
+                {stats.totalInvoices}
               </Typography>
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'success.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">متوسط قيمة الفاتورة</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                متوسط قيمة الفاتورة
+              </Typography>
               <Typography variant="h5" fontWeight={700} color="white">
-                {fmt(stats.avgSaleValue)} {baseCurrencyInfo.symbol}
+                {fmt(stats.avgInvoiceValue)} د.ع
               </Typography>
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'info.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">إجمالي المخزون</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                إجمالي المخزون
+              </Typography>
               <Typography variant="h4" fontWeight={700} color="white">
-                {stats.totalItems} قطعة
+                {stats.totalItems}
+              </Typography>
+              <Typography variant="caption" color="white" sx={{ opacity: 0.9 }}>
+                قطعة
               </Typography>
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={12} md={3}>
-          <Card sx={{ borderRadius: 3, bgcolor: 'warning.main' }}>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+              boxShadow: 3,
+            }}
+          >
             <CardContent>
-              <Typography variant="body2" color="white" fontSize="0.9375rem">معدل التحصيل</Typography>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                معدل التحصيل
+              </Typography>
               <Typography variant="h4" fontWeight={700} color="white">
                 {fmt(stats.collectionRate)}%
               </Typography>
             </CardContent>
           </Card>
         </Grid>
+        <Grid item xs={12} md={2.4}>
+          <Card
+            sx={{
+              borderRadius: 3,
+              background: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+              boxShadow: 3,
+            }}
+          >
+            <CardContent>
+              <Typography variant="body2" color="white" fontSize="0.9375rem">
+                إجمالي المبيعات
+              </Typography>
+              <Typography variant="h5" fontWeight={700} color="white">
+                {fmt(stats.totalSales)} د.ع
+              </Typography>
+            </CardContent>
+          </Card>
+        </Grid>
       </Grid>
+
+      {/* Summary Alert */}
+      <Alert severity="success" sx={{ mt: 3, fontSize: '1rem' }}>
+        <Typography fontWeight={600} fontSize="1rem" gutterBottom>
+          ملخص الأداء
+        </Typography>
+        <Typography fontSize="0.9375rem">
+          تم إصدار {stats.totalInvoices} فاتورة بإجمالي {fmt(stats.totalSales)} دينار عراقي، بمتوسط{' '}
+          {fmt(stats.avgInvoiceValue)} دينار للفاتورة الواحدة. معدل التحصيل الحالي{' '}
+          {fmt(stats.collectionRate)}%.
+        </Typography>
+      </Alert>
     </Box>
   );
 }
