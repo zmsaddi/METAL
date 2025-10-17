@@ -32,10 +32,19 @@ function Login({ onLogin }) {
   const [companyProfile, setCompanyProfile] = useState(null);
 
   useEffect(() => {
+    let retryCount = 0;
+    const maxRetries = 10;
+
     const loadProfile = async () => {
       try {
         const profile = await getCompanyProfile();
-        setCompanyProfile(profile);
+        if (profile) {
+          setCompanyProfile(profile);
+        } else if (retryCount < maxRetries) {
+          // Database not ready yet, retry after delay
+          retryCount++;
+          setTimeout(loadProfile, 300); // Retry after 300ms
+        }
       } catch (e) {
         console.error('Failed to load company profile:', e);
       }
