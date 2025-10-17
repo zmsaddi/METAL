@@ -58,6 +58,9 @@ db.version(1).stores({
   // Settings
   settings: 'key, value',
 
+  // Company Profile
+  company_profile: 'id, company_name',
+
   // Audit Log
   audit_log: '++id, user_id, action, table_name, record_id, old_value, new_value, timestamp',
 });
@@ -215,6 +218,21 @@ export const initializeDatabase = async () => {
       is_active: 1, // ACTIVE
       created_at: new Date().toISOString(),
       created_by: 'system',
+    });
+
+    // Add default company profile
+    await db.company_profile.add({
+      id: 1,
+      company_name: 'شركة الصفائح المعدنية',
+      company_name_en: 'Metal Sheets Company',
+      address: '',
+      phone: '',
+      email: '',
+      website: '',
+      tax_number: '',
+      logo_base64: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     });
 
     console.log('Database initialized successfully');
