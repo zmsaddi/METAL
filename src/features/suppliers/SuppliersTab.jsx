@@ -726,7 +726,7 @@ export default function SuppliersTab() {
         onSubmit={() => setOpenStatementDialog(false)}
         title={`كشف حساب - ${selectedSupplier?.name}`}
         submitText="إغلاق"
-        cancelText=""
+        cancelText={null}
         maxWidth="lg"
       >
         <Box sx={{ mb: 3 }}>
@@ -847,7 +847,7 @@ export default function SuppliersTab() {
         onSubmit={() => setOpenBatchDialog(false)}
         title={`تفاصيل الدفعة ${selectedBatch ? `#${selectedBatch.id}` : ''}`}
         submitText="إغلاق"
-        cancelText=""
+        cancelText={null}
         maxWidth="md"
       >
         {selectedBatch && (

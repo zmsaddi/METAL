@@ -1,21 +1,37 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html>
   <head>
     <meta charset="UTF-8" />
-    <!-- ⬇️ تحديث viewport للموبايل -->
+    <!-- ��΋�? ������S�� viewport �"�"�.�^�����S�" -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
-    <title>نظام إدارة الصفائح المعدنية</title>
+    <title>�ŝ����. ������� ���"���?���ݝ� ���"�.�������S��</title>
     <link rel="icon" type="image/png" href="/icon.png" />
     <meta name="theme-color" content="#667eea" />
-    
-    <!-- Google Fonts - خطوط عربية -->
+    <!-- Google Fonts - �����^�� ������S�� -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
+    <script>
+      (function() {
+        try {
+          var storedLanguage = localStorage.getItem('i18nextLng') || localStorage.getItem('language');
+          if (storedLanguage) {
+            var direction = storedLanguage.startsWith('ar') ? 'rtl' : 'ltr';
+            document.documentElement.lang = storedLanguage;
+            document.documentElement.dir = direction;
+            if (document.body) {
+              document.body.classList.add(direction);
+            }
+          }
+        } catch (error) {
+          console.warn('[index.html] Unable to apply stored language direction.', error);
+        }
+      })();
+    </script>
   </head>
   <body>
-    <noscript>هذا التطبيق يحتاج تفعيل JavaScript ليعمل بشكل صحيح.</noscript>
+    <noscript>�Ν��� ���"�������S�' �S�𝦝��� ���?���S�" JavaScript �"�S���.�" ������" ����S��.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

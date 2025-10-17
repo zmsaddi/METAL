@@ -75,14 +75,16 @@ export default function UnifiedFormDialog({
         <Divider />
 
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <Button
-            onClick={onClose}
-            variant="outlined"
-            disabled={loading}
-            sx={{ minWidth: 100, borderRadius: 1.5 }}
-          >
-            {cancelText}
-          </Button>
+          {cancelText && (
+            <Button
+              onClick={onClose}
+              variant="outlined"
+              disabled={loading}
+              sx={{ minWidth: 100, borderRadius: 1.5 }}
+            >
+              {cancelText}
+            </Button>
+          )}
           <Button
             type="submit"
             variant="contained"
@@ -103,7 +105,7 @@ UnifiedFormDialog.propTypes = {
   onSubmit: PropTypes.func,
   title: PropTypes.string.isRequired,
   subtitle: PropTypes.string,
-  children: PropTypes.node.isRequired,
+  children: PropTypes.node,
   submitText: PropTypes.string,
   cancelText: PropTypes.string,
   loading: PropTypes.bool,

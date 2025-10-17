@@ -8,6 +8,16 @@ import {
   decryptDataStrict,
   deobfuscateData
 } from '../security/encryption.js';
+import {
+  saveToIndexedDB,
+  loadFromIndexedDB,
+  saveBackup,
+  loadBackup,
+  deleteBackup,
+  isIndexedDBAvailable,
+  migrateFromLocalStorage,
+  getStorageInfo
+} from '../storage/indexedDBStorage.js';
 
 export let db = null;
 
@@ -103,7 +113,8 @@ async function performAutoBackup(sizeInMB) {
         data: exportResult.data
       };
 
-      localStorage.setItem('metalsheets_auto_backup', JSON.stringify(backupData));
+      // Save to IndexedDB instead of localStorage
+      await saveBackup(backupData);
 
       if (process.env.NODE_ENV === 'development') {
         console.info(`✅ Auto backup created: ${sizeInMB.toFixed(2)} MB`);
@@ -141,8 +152,11 @@ async function saveDatabaseImmediate() {
       scheduleIdleCallback(() => performAutoBackup(sizeInMB), { timeout: 5000 });
     }
 
-    if (sizeInMB > 4.5) {
-      console.warn(`⚠️ Database size: ${sizeInMB.toFixed(2)} MB - approaching limit!`);
+    // Updated warning threshold for IndexedDB (much larger capacity)
+    if (sizeInMB > 400) {
+      console.warn(`⚠️ Database size: ${sizeInMB.toFixed(2)} MB - approaching 500MB limit!`);
+    } else if (process.env.NODE_ENV === 'development') {
+      console.info(`💾 Database size: ${sizeInMB.toFixed(2)} MB`);
     }
 
     const { payload, scheme } = await encryptPersistedData(serialized);
@@ -154,12 +168,17 @@ async function saveDatabaseImmediate() {
       originalLength: data.length
     });
 
-    localStorage.setItem('metalsheets_database', storageEnvelope);
+    // Save to IndexedDB instead of localStorage
+    const saveResult = await saveToIndexedDB(storageEnvelope);
+
+    if (!saveResult.success) {
+      return saveResult;
+    }
 
     return { success: true, size: sizeInMB, encrypted: scheme !== 'plain' };
 
   } catch (e) {
-    if (e.name === 'QuotaExceededError') {
+    if (e.name === 'QuotaExceededError' || e.quotaExceeded) {
       return {
         success: false,
         error: 'تجاوز حد التخزين! يرجى تصدير البيانات وأرشفة القديمة.',
@@ -186,16 +205,15 @@ export async function saveDatabase() {
 /**
  * Get the latest auto backup info (if exists)
  */
-export function getAutoBackupInfo() {
+export async function getAutoBackupInfo() {
   try {
-    const backupKey = 'metalsheets_auto_backup';
-    const backupData = localStorage.getItem(backupKey);
+    const backupResult = await loadBackup();
 
-    if (!backupData) {
+    if (!backupResult.success || !backupResult.data) {
       return { exists: false };
     }
 
-    const backup = JSON.parse(backupData);
+    const backup = backupResult.data;
     return {
       exists: true,
       timestamp: backup.timestamp,
@@ -211,13 +229,19 @@ export function getAutoBackupInfo() {
 /**
  * Delete the auto backup
  */
-export function deleteAutoBackup() {
+export async function deleteAutoBackup() {
   try {
-    localStorage.removeItem('metalsheets_auto_backup');
-    return { success: true };
+    return await deleteBackup();
   } catch (e) {
     return { success: false, error: e.message };
   }
+}
+
+/**
+ * Get storage statistics
+ */
+export async function getStorageStats() {
+  return await getStorageInfo();
 }
 
 /* ============================================
@@ -342,7 +366,42 @@ export async function initDatabase() {
       }
     });
 
-    const saved = localStorage.getItem('metalsheets_database');
+    let saved = null;
+    let storageSource = 'none';
+
+    // 1. Try loading from IndexedDB first (new storage method)
+    if (isIndexedDBAvailable()) {
+      const indexedDBResult = await loadFromIndexedDB();
+      if (indexedDBResult.success && indexedDBResult.data) {
+        saved = indexedDBResult.data;
+        storageSource = 'indexeddb';
+        console.info(`📦 Loaded from IndexedDB: ${indexedDBResult.size?.toFixed(2) || '?'} MB`);
+      } else {
+        // 2. Try migrating from localStorage if IndexedDB is empty
+        const localData = localStorage.getItem('metalsheets_database');
+        if (localData) {
+          console.info('🔄 Migrating from localStorage to IndexedDB...');
+          saved = localData;
+          storageSource = 'localStorage-migrating';
+
+          // Perform migration in background after database loads
+          setTimeout(async () => {
+            try {
+              await migrateFromLocalStorage();
+              console.info('✅ Migration complete - data now stored in IndexedDB');
+              console.info('ℹ️  localStorage data kept as backup - you can manually clear it later');
+            } catch (migrationErr) {
+              console.error('Migration failed:', migrationErr);
+            }
+          }, 2000);
+        }
+      }
+    } else {
+      // Fallback to localStorage if IndexedDB not available
+      console.warn('⚠️  IndexedDB not available, falling back to localStorage');
+      saved = localStorage.getItem('metalsheets_database');
+      storageSource = 'localStorage-fallback';
+    }
 
     if (saved) {
       let serialized = null;
@@ -362,7 +421,9 @@ export async function initDatabase() {
               storageScheme = scheme;
             } catch (payloadErr) {
               console.warn('Encrypted database payload invalid, recreating:', payloadErr);
-              localStorage.removeItem('metalsheets_database');
+              if (storageSource === 'localStorage-fallback') {
+                localStorage.removeItem('metalsheets_database');
+              }
               await initializeFreshDatabase(SQL);
               return db;
             }
@@ -399,7 +460,9 @@ export async function initDatabase() {
             storageScheme = 'legacy-xor';
           } catch (legacyXorErr) {
             console.warn('Database corrupted, recreating:', legacyXorErr);
-            localStorage.removeItem('metalsheets_database');
+            if (storageSource === 'localStorage-fallback') {
+              localStorage.removeItem('metalsheets_database');
+            }
             await initializeFreshDatabase(SQL);
             return db;
           }
@@ -423,9 +486,7 @@ export async function initDatabase() {
           throw new Error('No tables found');
         }
 
-        if (process.env.NODE_ENV === 'development') {
-          console.info(`Loaded database using scheme: ${storageScheme}`);
-        }
+        console.info(`✅ Database loaded (${storageSource}, scheme: ${storageScheme})`);
 
         // Enable critical SQLite pragmas
         db.run('PRAGMA foreign_keys = ON');
@@ -435,20 +496,23 @@ export async function initDatabase() {
         // Import schema functions for migrations
         const { runMigrations } = await import('./schema.js');
         runMigrations();
-        
+
       } catch (e) {
         console.warn('Database corrupted, recreating:', e);
-        localStorage.removeItem('metalsheets_database');
+        if (storageSource === 'localStorage-fallback') {
+          localStorage.removeItem('metalsheets_database');
+        }
         await initializeFreshDatabase(SQL);
         return db;
       }
     } else {
+      console.info('🆕 Creating fresh database');
       await initializeFreshDatabase(SQL);
       return db;
     }
-    
+
     return db;
-    
+
   } catch (e) {
     console.error('Database initialization failed:', e);
     throw e;

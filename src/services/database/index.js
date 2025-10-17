@@ -14,6 +14,7 @@ export {
   saveDatabase,
   getAutoBackupInfo,
   deleteAutoBackup,
+  getStorageStats,
   currencyHelpers,
   generateSheetCode,
   generateInvoiceNumber,
@@ -21,6 +22,22 @@ export {
   setCurrentUser,
   getCurrentUser
 } from './core.js';
+
+/* ============================================
+   STORAGE (IndexedDB)
+   ============================================ */
+export {
+  saveToIndexedDB,
+  loadFromIndexedDB,
+  deleteFromIndexedDB,
+  isIndexedDBAvailable,
+  migrateFromLocalStorage,
+  getStorageInfo,
+  saveBackup,
+  loadBackup,
+  deleteBackup,
+  clearAllIndexedDB
+} from '../storage/indexedDBStorage.js';
 
 /* ============================================
    SCHEMA & MIGRATIONS
@@ -219,3 +236,16 @@ export {
   exportDatabaseToJSON,
   deleteStoredDatabase
 } from './reset.js';
+
+/* ============================================
+   CLEANUP UTILITIES
+   ============================================ */
+export {
+  clearLocalStorage,
+  clearIndexedDB,
+  clearSessionStorage,
+  completeDataWipe,
+  clearDatabaseOnly,
+  getStorageUsage,
+  interactiveCleanup
+} from './cleanup.js';

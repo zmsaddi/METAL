@@ -59,6 +59,12 @@ nul
 # ===== اختبارات وتغطية =====
 coverage/
 .nyc_output/
+*.lcov
+htmlcov/
+
+# ===== ESLint & Prettier =====
+.eslintcache
+.prettierignore
 
 # ===== Electron (مخرجات وتقارير) =====
 *.asar

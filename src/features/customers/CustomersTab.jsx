@@ -168,13 +168,13 @@ export default function CustomersTab() {
 
   const validateCustomer = () => {
     const errors = {};
-    if (!customerData.name.trim()) errors.name = 'Name is required';
-    if (!customerData.phone1.trim()) errors.phone1 = 'Primary phone is required';
+    if (!customerData.name.trim()) errors.name = 'اسم العميل مطلوب';
+    if (!customerData.phone1.trim()) errors.phone1 = 'رقم الهاتف الأول مطلوب';
     if (
       customerData.email &&
-      !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customerData.email.trim())
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerData.email.trim())
     ) {
-      errors.email = 'Invalid email address';
+      errors.email = 'البريد الإلكتروني غير صحيح';
     }
     setCustomerErrors(errors);
     return Object.keys(errors).length === 0;
@@ -183,8 +183,8 @@ export default function CustomersTab() {
   const validatePayment = () => {
     const errors = {};
     const amount = Number(paymentData.amount);
-    if (!Number.isFinite(amount) || amount <= 0) errors.amount = 'Enter a valid amount';
-    if (!paymentData.payment_date) errors.payment_date = 'Payment date is required';
+    if (!Number.isFinite(amount) || amount <= 0) errors.amount = 'المبلغ يجب أن يكون أكبر من صفر';
+    if (!paymentData.payment_date) errors.payment_date = 'تاريخ الدفع مطلوب';
     setPaymentErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -197,16 +197,16 @@ export default function CustomersTab() {
         ? updateCustomer(selectedCustomer.id, customerData)
         : addCustomer(customerData);
       if (result.success) {
-        setSuccessMessage(selectedCustomer ? 'Customer updated' : 'Customer added');
+        setSuccessMessage(selectedCustomer ? '✓ تم تحديث العميل بنجاح' : '✓ تم إضافة العميل بنجاح');
         setOpenCustomerDialog(false);
         setSelectedCustomer(null);
         setCustomerData(emptyCustomer);
         loadData();
       } else {
-        setErrorMessage(result.error ?? 'Failed to save customer');
+        setErrorMessage(result.error ?? 'فشل حفظ العميل');
       }
     } catch (error) {
-      setErrorMessage(error.message ?? 'Unexpected error');
+      setErrorMessage(error.message ?? 'حدث خطأ غير متوقع');
     } finally {
       setLoading(false);
     }
@@ -225,16 +225,16 @@ export default function CustomersTab() {
       );
       if (result.success) {
         setSuccessMessage(
-          `Payment recorded. New balance: ${fmt(result.balance)} ${baseCurrencyInfo.symbol}`,
+          `✓ تم تسجيل الدفعة بنجاح. الرصيد الجديد: ${fmt(result.balance)} ${baseCurrencyInfo.symbol}`,
         );
         setOpenPaymentDialog(false);
         setPaymentData(emptyPayment);
         loadData();
       } else {
-        setErrorMessage(result.error ?? 'Failed to record payment');
+        setErrorMessage(result.error ?? 'فشل تسجيل الدفعة');
       }
     } catch (error) {
-      setErrorMessage(error.message ?? 'Unexpected error');
+      setErrorMessage(error.message ?? 'حدث خطأ غير متوقع');
     } finally {
       setLoading(false);
     }
@@ -304,10 +304,10 @@ export default function CustomersTab() {
     <Box>
       <Box sx={{ mb: 3 }}>
         <Typography variant="h4" fontWeight={700} gutterBottom>
-          Customers
+          إدارة العملاء
         </Typography>
-        <Typography color="text.secondary">
-          Manage customer records, balances, and statements.
+        <Typography color="text.secondary" fontSize="1.0625rem">
+          إدارة بيانات العملاء والحسابات الجارية وكشوف الحساب
         </Typography>
       </Box>
 
@@ -323,8 +323,16 @@ export default function CustomersTab() {
       )}
 
       <Tabs value={tab} onChange={(_, value) => setTab(value)} sx={{ mb: 3 }}>
-        <Tab icon={<ReceiptIcon />} iconPosition="start" label="Customer List" />
-        <Tab icon={<AccountBalanceIcon />} iconPosition="start" label="Balances" />
+        <Tab
+          icon={<PersonIcon />}
+          iconPosition="start"
+          label={<Typography fontSize="1rem" fontWeight={600}>قائمة العملاء</Typography>}
+        />
+        <Tab
+          icon={<AccountBalanceIcon />}
+          iconPosition="start"
+          label={<Typography fontSize="1rem" fontWeight={600}>ملخص الحسابات</Typography>}
+        />
       </Tabs>
 
       <TabPanel value={tab} index={0}>
@@ -334,7 +342,7 @@ export default function CustomersTab() {
               <Grid item xs={12} md={6}>
                 <TextField
                   fullWidth
-                  placeholder="Search..."
+                  placeholder="ابحث بالاسم، الهاتف، الشركة..."
                   value={searchTerm}
                   onChange={(event) => setSearchTerm(event.target.value)}
                   InputProps={{
@@ -346,14 +354,15 @@ export default function CustomersTab() {
                   }}
                 />
               </Grid>
-              <Grid item xs={12} md={6} sx={{ textAlign: { xs: 'left', md: 'right' } }}>
+              <Grid item xs={12} md={6} sx={{ textAlign: 'left' }}>
                 <Button
                   variant="contained"
+                  size="large"
                   startIcon={<AddIcon />}
                   onClick={() => handleOpenCustomerDialog()}
                   sx={{ fontWeight: 700 }}
                 >
-                  Add Customer
+                  عميل جديد
                 </Button>
               </Grid>
             </Grid>
@@ -364,35 +373,41 @@ export default function CustomersTab() {
           <Table>
             <TableHead sx={{ bgcolor: 'grey.100' }}>
               <TableRow>
-                <TableCell>Name</TableCell>
-                <TableCell>Company</TableCell>
-                <TableCell>Phone</TableCell>
-                <TableCell align="center">Balance</TableCell>
-                <TableCell align="center">Actions</TableCell>
+                <TableCell><Typography fontWeight={700} fontSize="1rem">الاسم</Typography></TableCell>
+                <TableCell><Typography fontWeight={700} fontSize="1rem">الشركة</Typography></TableCell>
+                <TableCell><Typography fontWeight={700} fontSize="1rem">الهاتف</Typography></TableCell>
+                <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الرصيد</Typography></TableCell>
+                <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">إجراءات</Typography></TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {filteredCustomers.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} align="center">
-                    <Typography color="text.secondary">No customers found</Typography>
+                    <Typography color="text.secondary" py={3} fontSize="1rem">لا توجد بيانات</Typography>
                   </TableCell>
                 </TableRow>
               ) : (
                 filteredCustomers.map((customer) =>
                   <TableRow key={customer.id} hover>
-                    <TableCell>{customer.name}</TableCell>
-                    <TableCell>{safeCompanyName(customer.company_name) || '—'}</TableCell>
-                    <TableCell>{customer.phone1 || '—'}</TableCell>
+                    <TableCell>
+                      <Typography fontWeight={600} fontSize="0.9375rem">{customer.name}</Typography>
+                      {customer.email && (
+                        <Typography variant="caption" color="text.secondary" fontSize="0.8125rem">{customer.email}</Typography>
+                      )}
+                    </TableCell>
+                    <TableCell><Typography fontSize="0.9375rem">{safeCompanyName(customer.company_name) || '—'}</Typography></TableCell>
+                    <TableCell><Typography fontSize="0.9375rem">{customer.phone1 || '—'}</Typography></TableCell>
                     <TableCell align="center">
                       <Chip
                         label={`${fmt(customer.balance)} ${baseCurrencyInfo.symbol}`}
                         color={balanceChipColor(customer.balance)}
                         size="small"
+                        sx={{ fontWeight: 700, fontSize: '0.875rem' }}
                       />
                     </TableCell>
                     <TableCell align="center">
-                      <Tooltip title="Statement">
+                      <Tooltip title="كشف حساب">
                         <IconButton
                           size="small"
                           color="primary"
@@ -401,7 +416,7 @@ export default function CustomersTab() {
                           <ReceiptIcon />
                         </IconButton>
                       </Tooltip>
-                      <Tooltip title="Add payment">
+                      <Tooltip title="تسجيل دفعة">
                         <IconButton
                           size="small"
                           color="success"
@@ -410,7 +425,7 @@ export default function CustomersTab() {
                           <PaymentIcon />
                         </IconButton>
                       </Tooltip>
-                      <Tooltip title="Edit">
+                      <Tooltip title="تعديل">
                         <IconButton size="small" onClick={() => handleOpenCustomerDialog(customer)}>
                           <EditIcon />
                         </IconButton>
@@ -447,7 +462,7 @@ export default function CustomersTab() {
                       mb: 2,
                     }}
                   >
-                    <Typography color="text.secondary">Current balance</Typography>
+                    <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">الرصيد الحالي:</Typography>
                     <Chip
                       label={`${fmt(customer.balance)} ${baseCurrencyInfo.symbol}`}
                       color={balanceChipColor(customer.balance)}
@@ -458,22 +473,24 @@ export default function CustomersTab() {
                     <Grid item xs={6}>
                       <Button
                         fullWidth
+                        size="medium"
                         variant="outlined"
                         startIcon={<ReceiptIcon />}
                         onClick={() => handleOpenStatement(customer)}
                       >
-                        Statement
+                        كشف حساب
                       </Button>
                     </Grid>
                     <Grid item xs={6}>
                       <Button
                         fullWidth
+                        size="medium"
                         variant="contained"
                         color="success"
                         startIcon={<PaymentIcon />}
                         onClick={() => handleOpenPaymentDialog(customer)}
                       >
-                        Payment
+                        تسديد
                       </Button>
                     </Grid>
                   </Grid>
@@ -492,14 +509,15 @@ export default function CustomersTab() {
           setCustomerData(emptyCustomer);
         }}
         onSubmit={() => openConfirm(selectedCustomer ? 'update' : 'save', handleSaveCustomer)}
-        title={selectedCustomer ? 'Edit customer' : 'Add customer'}
-        submitText={selectedCustomer ? 'Update' : 'Save'}
+        title={selectedCustomer ? 'تعديل بيانات العميل' : 'إضافة عميل جديد'}
+        subtitle="أدخل البيانات المطلوبة أدناه"
+        submitText={selectedCustomer ? 'تحديث' : 'حفظ'}
         loading={loading}
       >
         <Grid container spacing={2}>
           <Grid item xs={12} md={6}>
             <UnifiedFormField
-              label="Full name"
+              label="اسم العميل"
               value={customerData.name}
               onChange={handleCustomerChange}
               name="name"
@@ -510,33 +528,37 @@ export default function CustomersTab() {
           </Grid>
           <Grid item xs={12} md={6}>
             <UnifiedFormField
-              label="Company"
+              label="اسم الشركة"
               value={customerData.company_name}
               onChange={handleCustomerChange}
               name="company_name"
+              helperText="اختياري - للشركات فقط"
             />
           </Grid>
           <Grid item xs={12} md={6}>
           <UnifiedFormField
-            label="Primary phone"
+            label="رقم الهاتف الأول"
             value={customerData.phone1}
             onChange={handleCustomerChange}
             name="phone1"
+            type="tel"
             required
             error={customerErrors.phone1}
           />
           </Grid>
           <Grid item xs={12} md={6}>
             <UnifiedFormField
-              label="Secondary phone"
+              label="رقم الهاتف الثاني"
               value={customerData.phone2}
               onChange={handleCustomerChange}
               name="phone2"
+              type="tel"
+              helperText="اختياري"
             />
           </Grid>
           <Grid item xs={12}>
             <UnifiedFormField
-              label="Address"
+              label="العنوان"
               value={customerData.address}
               onChange={handleCustomerChange}
               name="address"
@@ -546,7 +568,7 @@ export default function CustomersTab() {
           </Grid>
           <Grid item xs={12} md={6}>
             <UnifiedFormField
-              label="Email"
+              label="البريد الإلكتروني"
               value={customerData.email}
               onChange={handleCustomerChange}
               name="email"
@@ -556,16 +578,16 @@ export default function CustomersTab() {
           </Grid>
           <Grid item xs={12} md={6}>
             <UnifiedFormField
-              label="Tax number"
+              label="الرقم الضريبي"
               value={customerData.tax_number}
               onChange={handleCustomerChange}
               name="tax_number"
-              helperText="Optional"
+              helperText="اختياري - للشركات المسجلة"
             />
           </Grid>
           <Grid item xs={12}>
             <UnifiedFormField
-              label="Notes"
+              label="ملاحظات"
               value={customerData.notes}
               onChange={handleCustomerChange}
               name="notes"
@@ -584,27 +606,27 @@ export default function CustomersTab() {
           setPaymentData(emptyPayment);
         }}
         onSubmit={() => openConfirm('payment', handleSavePayment)}
-        title="Record payment"
-        subtitle={selectedCustomer ? `Customer: ${selectedCustomer.name}` : ''}
-        submitText="Save payment"
+        title="تسجيل دفعة جديدة"
+        subtitle={selectedCustomer ? `للعميل: ${selectedCustomer.name}` : ''}
+        submitText="تسجيل الدفعة"
         loading={loading}
       >
-        <Alert severity="info" sx={{ mb: 3 }}>
-          Current balance:{' '}
+        <Alert severity="info" sx={{ mb: 3, fontSize: '1rem' }}>
+          الرصيد الحالي:{' '}
           <strong>
             {fmt(selectedCustomer?.balance ?? 0)} {baseCurrencyInfo.symbol}
           </strong>
         </Alert>
 
         <UnifiedFormField
-          label="Amount"
+          label="المبلغ المدفوع"
           value={paymentData.amount}
           onChange={handlePaymentChange}
           name="amount"
           type="number"
           required
           error={paymentErrors.amount}
-          helperText={`Balance: ${fmt(selectedCustomer?.balance ?? 0)} ${baseCurrencyInfo.symbol}`}
+          helperText={`الرصيد الحالي: ${fmt(selectedCustomer?.balance ?? 0)} ${baseCurrencyInfo.symbol}`}
           inputProps={{ step: 0.01, min: 0.01 }}
           InputProps={{
             endAdornment: <InputAdornment position="end">{baseCurrencyInfo.symbol}</InputAdornment>,
@@ -614,7 +636,7 @@ export default function CustomersTab() {
         <Grid container spacing={2}>
           <Grid item xs={12} md={6}>
             <UnifiedFormField
-              label="Payment date"
+              label="تاريخ الدفع"
               value={paymentData.payment_date}
               onChange={handlePaymentChange}
               name="payment_date"
@@ -625,7 +647,7 @@ export default function CustomersTab() {
           </Grid>
           <Grid item xs={12} md={6}>
             <UnifiedFormField
-              label="Payment method"
+              label="طريقة الدفع"
               value={paymentData.payment_method}
               onChange={handlePaymentChange}
               name="payment_method"
@@ -642,7 +664,7 @@ export default function CustomersTab() {
         </Grid>
 
         <UnifiedFormField
-          label="Notes"
+          label="ملاحظات"
           value={paymentData.notes}
           onChange={handlePaymentChange}
           name="notes"
@@ -668,23 +690,25 @@ export default function CustomersTab() {
           open={openStatementDialog}
           onClose={() => setOpenStatementDialog(false)}
           onSubmit={() => setOpenStatementDialog(false)}
-          title={`Statement - ${selectedCustomer.name}`}
-          submitText="Close"
-          cancelText=""
+          title={`كشف حساب - ${selectedCustomer.name}`}
+          submitText="إغلاق"
+          cancelText={null}
           maxWidth="lg"
         >
-          <Chip
-            label={`Balance: ${fmt(selectedCustomer.balance)} ${baseCurrencyInfo.symbol}`}
-            color={balanceChipColor(selectedCustomer.balance)}
-            sx={{ fontWeight: 700, mb: 3 }}
-          />
+          <Box sx={{ mb: 3 }}>
+            <Chip
+              label={`الرصيد: ${fmt(selectedCustomer.balance)} ${baseCurrencyInfo.symbol}`}
+              color={balanceChipColor(selectedCustomer.balance)}
+              sx={{ fontWeight: 700 }}
+            />
+          </Box>
 
           <Grid container spacing={2} sx={{ mb: 3 }}>
             <Grid item xs={12} md={4}>
               <TextField
                 fullWidth
                 type="date"
-                label="From"
+                label="من تاريخ"
                 value={fromDate}
                 onChange={(event) => setFromDate(event.target.value)}
                 InputLabelProps={{ shrink: true }}
@@ -694,15 +718,20 @@ export default function CustomersTab() {
               <TextField
                 fullWidth
                 type="date"
-                label="To"
+                label="إلى تاريخ"
                 value={toDate}
                 onChange={(event) => setToDate(event.target.value)}
                 InputLabelProps={{ shrink: true }}
               />
             </Grid>
             <Grid item xs={12} md={4}>
-              <Button fullWidth variant="contained" onClick={handleFilterStatement}>
-                Apply filter
+              <Button
+                fullWidth
+                variant="contained"
+                size="large"
+                onClick={handleFilterStatement}
+              >
+                تطبيق الفلتر
               </Button>
             </Grid>
           </Grid>
@@ -711,42 +740,52 @@ export default function CustomersTab() {
             <Table size="small">
               <TableHead sx={{ bgcolor: 'grey.100' }}>
                 <TableRow>
-                  <TableCell>Date</TableCell>
-                  <TableCell>Type</TableCell>
-                  <TableCell>Notes</TableCell>
-                  <TableCell align="right">Amount</TableCell>
-                  <TableCell align="right">Balance</TableCell>
+                  <TableCell><Typography fontWeight={700} fontSize="1rem">التاريخ</Typography></TableCell>
+                  <TableCell><Typography fontWeight={700} fontSize="1rem">النوع</Typography></TableCell>
+                  <TableCell><Typography fontWeight={700} fontSize="1rem">الملاحظات</Typography></TableCell>
+                  <TableCell align="right"><Typography fontWeight={700} fontSize="1rem">المبلغ</Typography></TableCell>
+                  <TableCell align="right"><Typography fontWeight={700} fontSize="1rem">الرصيد</Typography></TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {statementRows.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} align="center">
-                      <Typography color="text.secondary">No entries</Typography>
+                      <Typography color="text.secondary" py={2} fontSize="1rem">لا توجد حركات</Typography>
                     </TableCell>
                   </TableRow>
                 ) : (
                   statementRows.map((row) => (
                     <TableRow key={row.id} hover>
-                      <TableCell>{row.transaction_date}</TableCell>
+                      <TableCell><Typography fontSize="0.9375rem">{row.transaction_date}</Typography></TableCell>
                       <TableCell>
                         <Chip
-                          label={row.transaction_type === 'sale' ? 'Sale' : 'Payment'}
+                          label={row.transaction_type === 'sale' ? 'مبيعات' : 'دفعة'}
                           color={row.transaction_type === 'sale' ? 'primary' : 'success'}
                           size="small"
                         />
                       </TableCell>
                       <TableCell>
-                        {row.transaction_type === 'sale' && row.invoice_number
-                          ? `Invoice ${row.invoice_number}`
-                          : safeNotes(row.notes) || '--'}
+                        <Typography fontSize="0.9375rem">
+                          {row.transaction_type === 'sale' && row.invoice_number
+                            ? `فاتورة ${row.invoice_number}`
+                            : safeNotes(row.notes) || '---'}
+                        </Typography>
                       </TableCell>
                       <TableCell align="right">
-                        {row.amount > 0 ? '+' : ''}
-                        {fmt(row.amount)} {baseCurrencyInfo.symbol}
+                        <Typography
+                          color={row.amount > 0 ? 'error.main' : 'success.main'}
+                          fontWeight={600}
+                          fontSize="0.9375rem"
+                        >
+                          {row.amount > 0 ? '+' : ''}
+                          {fmt(row.amount)} {baseCurrencyInfo.symbol}
+                        </Typography>
                       </TableCell>
                       <TableCell align="right">
-                        {fmt(row.balance_after)} {baseCurrencyInfo.symbol}
+                        <Typography fontWeight={600} fontSize="0.9375rem">
+                          {fmt(row.balance_after)} {baseCurrencyInfo.symbol}
+                        </Typography>
                       </TableCell>
                     </TableRow>
                   ))

@@ -172,6 +172,31 @@ export default function PaymentsTab() {
     setOpenDialog(true);
   };
 
+  // Listen for dashboard shortcut events
+  useEffect(() => {
+    const handleOpenPayment = (event) => {
+      const type = event.detail?.type; // 'customer' or 'supplier'
+
+      // Switch to the correct tab
+      if (type === 'customer') {
+        setTabValue(0);
+      } else if (type === 'supplier') {
+        setTabValue(1);
+      }
+
+      // Open the dialog
+      setTimeout(() => {
+        handleOpenDialog();
+      }, 100); // Small delay to ensure tab switch completes
+    };
+
+    window.addEventListener('openAddPayment', handleOpenPayment);
+
+    return () => {
+      window.removeEventListener('openAddPayment', handleOpenPayment);
+    };
+  }, [paymentMethods, baseCurrencyInfo]);
+
   const handleCloseDialog = () => {
     setOpenDialog(false);
     setError('');

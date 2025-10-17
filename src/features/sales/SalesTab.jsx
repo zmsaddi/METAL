@@ -192,6 +192,13 @@ export default function SalesTab() {
     setOpenCreateDialog(true);
   };
 
+  // Listen for dashboard events
+  useEffect(() => {
+    const handler = () => handleOpenCreateDialog();
+    window.addEventListener('openCreateInvoice', handler);
+    return () => window.removeEventListener('openCreateInvoice', handler);
+  }, [baseCurrencyInfo, profile]);
+
   const handleCloseCreateDialog = () => {
     setOpenCreateDialog(false);
     setActiveStep(0);

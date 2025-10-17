@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تنظيف قاعدة البيانات - Database Cleanup</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+            text-align: center;
+        }
+
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .warning {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+            color: #856404;
+        }
+
+        .warning h3 {
+            margin-bottom: 10px;
+            color: #d32f2f;
+            font-size: 18px;
+        }
+
+        .warning ul {
+            margin: 10px 0;
+            padding-right: 20px;
+        }
+
+        .warning li {
+            margin: 5px 0;
+        }
+
+        .info-box {
+            background: #e3f2fd;
+            border: 2px solid #2196f3;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .storage-info {
+            display: grid;
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .storage-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background: white;
+            border-radius: 6px;
+        }
+
+        .storage-item strong {
+            color: #1976d2;
+        }
+
+        .buttons {
+            display: grid;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        button {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .btn-danger {
+            background: #d32f2f;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #b71c1c;
+        }
+
+        .btn-warning {
+            background: #ff9800;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #f57c00;
+        }
+
+        .btn-info {
+            background: #2196f3;
+            color: white;
+        }
+
+        .btn-info:hover {
+            background: #1976d2;
+        }
+
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #388e3c;
+        }
+
+        .btn-secondary {
+            background: #757575;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #616161;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .result.success {
+            background: #d4edda;
+            border: 2px solid #28a745;
+            color: #155724;
+            display: block;
+        }
+
+        .result.error {
+            background: #f8d7da;
+            border: 2px solid #dc3545;
+            color: #721c24;
+            display: block;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        footer a {
+            color: #1976d2;
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗑️ تنظيف قاعدة البيانات</h1>
+        <p class="subtitle">Database Cleanup Utility</p>
+
+        <div class="warning">
+            <h3>⚠️ تحذير مهم / Important Warning</h3>
+            <ul>
+                <li><strong>سيتم حذف جميع البيانات نهائياً!</strong></li>
+                <li>All data will be permanently deleted!</li>
+                <li>لا يمكن التراجع عن هذا الإجراء</li>
+                <li>This action cannot be undone</li>
+            </ul>
+        </div>
+
+        <div class="info-box">
+            <h3>📊 معلومات التخزين / Storage Information</h3>
+            <div class="storage-info" id="storageInfo">
+                <div class="storage-item">
+                    <span>جاري التحميل...</span>
+                    <span>Loading...</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="buttons">
+            <button class="btn-danger" onclick="clearAllData()">
+                🗑️ حذف جميع البيانات / Clear All Data
+            </button>
+
+            <button class="btn-warning" onclick="clearDatabaseOnly()">
+                💾 حذف قاعدة البيانات فقط / Clear Database Only
+            </button>
+
+            <button class="btn-info" onclick="refreshStorageInfo()">
+                🔄 تحديث المعلومات / Refresh Info
+            </button>
+
+            <button class="btn-success" onclick="goToApp()">
+                ✅ الذهاب للتطبيق / Go to App
+            </button>
+        </div>
+
+        <div id="result" class="result"></div>
+
+        <footer>
+            <p>Metal Sheets Management System</p>
+            <p><a href="/">العودة للرئيسية / Back to Home</a></p>
+        </footer>
+    </div>
+
+    <script>
+        // Clear localStorage
+        function clearLocalStorage() {
+            const keys = [
+                'metalsheets_database',
+                'metalsheets_auto_backup',
+                'metalsheets_session',
+                'metalsheets_user'
+            ];
+
+            let cleared = 0;
+            keys.forEach(key => {
+                if (localStorage.getItem(key) !== null) {
+                    localStorage.removeItem(key);
+                    cleared++;
+                }
+            });
+
+            return { success: true, cleared };
+        }
+
+        // Clear IndexedDB
+        async function clearIndexedDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.deleteDatabase('MetalSheetsDB');
+
+                request.onsuccess = () => {
+                    resolve({ success: true });
+                };
+
+                request.onerror = () => {
+                    reject(new Error('Failed to delete IndexedDB'));
+                };
+
+                request.onblocked = () => {
+                    reject(new Error('IndexedDB deletion blocked - close other tabs'));
+                };
+            });
+        }
+
+        // Clear sessionStorage
+        function clearSessionStorage() {
+            const count = sessionStorage.length;
+            sessionStorage.clear();
+            return { success: true, cleared: count };
+        }
+
+        // Get storage usage
+        async function getStorageUsage() {
+            const usage = {
+                localStorage: {
+                    size: 0,
+                    items: 0,
+                    keys: []
+                },
+                sessionStorage: {
+                    items: sessionStorage.length
+                },
+                indexedDB: {
+                    available: false
+                }
+            };
+
+            // localStorage
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                const value = localStorage.getItem(key);
+                if (key && key.startsWith('metalsheets_')) {
+                    usage.localStorage.items++;
+                    usage.localStorage.size += (key.length + value.length) * 2;
+                    usage.localStorage.keys.push(key);
+                }
+            }
+            usage.localStorage.sizeMB = (usage.localStorage.size / (1024 * 1024)).toFixed(2);
+
+            // IndexedDB
+            if (navigator.storage && navigator.storage.estimate) {
+                const estimate = await navigator.storage.estimate();
+                usage.indexedDB = {
+                    available: true,
+                    quota: estimate.quota,
+                    usage: estimate.usage,
+                    quotaMB: (estimate.quota / (1024 * 1024)).toFixed(2),
+                    usageMB: (estimate.usage / (1024 * 1024)).toFixed(2),
+                    percentage: ((estimate.usage / estimate.quota) * 100).toFixed(2)
+                };
+            }
+
+            return usage;
+        }
+
+        // Display storage info
+        async function displayStorageInfo() {
+            const infoDiv = document.getElementById('storageInfo');
+            infoDiv.innerHTML = '<div class="storage-item"><span>جاري التحميل...</span></div>';
+
+            try {
+                const usage = await getStorageUsage();
+
+                infoDiv.innerHTML = `
+                    <div class="storage-item">
+                        <strong>localStorage</strong>
+                        <span>${usage.localStorage.items} items (${usage.localStorage.sizeMB} MB)</span>
+                    </div>
+                    <div class="storage-item">
+                        <strong>sessionStorage</strong>
+                        <span>${usage.sessionStorage.items} items</span>
+                    </div>
+                    ${usage.indexedDB.available ? `
+                    <div class="storage-item">
+                        <strong>IndexedDB</strong>
+                        <span>${usage.indexedDB.usageMB} MB / ${usage.indexedDB.quotaMB} MB (${usage.indexedDB.percentage}%)</span>
+                    </div>
+                    ` : ''}
+                `;
+
+                if (usage.localStorage.keys.length > 0) {
+                    infoDiv.innerHTML += `
+                        <div class="storage-item">
+                            <strong>Found Keys</strong>
+                            <span>${usage.localStorage.keys.join(', ')}</span>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                infoDiv.innerHTML = `<div class="storage-item"><span style="color: red;">Error: ${error.message}</span></div>`;
+            }
+        }
+
+        // Show result
+        function showResult(success, message) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = `result ${success ? 'success' : 'error'}`;
+            resultDiv.textContent = message;
+            resultDiv.style.display = 'block';
+
+            setTimeout(() => {
+                resultDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        // Set loading state
+        function setLoading(button, loading) {
+            if (loading) {
+                button.disabled = true;
+                button.classList.add('loading');
+                button.innerHTML += '<span class="spinner"></span>';
+            } else {
+                button.disabled = false;
+                button.classList.remove('loading');
+                const spinner = button.querySelector('.spinner');
+                if (spinner) spinner.remove();
+            }
+        }
+
+        // Clear all data
+        async function clearAllData() {
+            const confirmed = confirm(
+                '⚠️ تحذير!\n\n' +
+                'سيتم حذف جميع البيانات نهائياً بما في ذلك:\n' +
+                '• قاعدة البيانات\n' +
+                '• النسخ الاحتياطية\n' +
+                '• بيانات الجلسة\n\n' +
+                'هل أنت متأكد؟'
+            );
+
+            if (!confirmed) return;
+
+            const button = event.target;
+            setLoading(button, true);
+
+            try {
+                clearLocalStorage();
+                clearSessionStorage();
+                await clearIndexedDB();
+
+                showResult(true, '✅ تم حذف جميع البيانات بنجاح! / All data cleared successfully!');
+                await displayStorageInfo();
+
+                setTimeout(() => {
+                    if (confirm('هل تريد إعادة تحميل الصفحة؟ / Reload page?')) {
+                        window.location.reload();
+                    }
+                }, 2000);
+
+            } catch (error) {
+                showResult(false, `❌ خطأ / Error: ${error.message}`);
+            } finally {
+                setLoading(button, false);
+            }
+        }
+
+        // Clear database only
+        async function clearDatabaseOnly() {
+            const confirmed = confirm(
+                'حذف قاعدة البيانات فقط؟\n' +
+                'سيتم الاحتفاظ ببيانات الجلسة.\n\n' +
+                'Clear database only?\n' +
+                'Session data will be preserved.'
+            );
+
+            if (!confirmed) return;
+
+            const button = event.target;
+            setLoading(button, true);
+
+            try {
+                localStorage.removeItem('metalsheets_database');
+                localStorage.removeItem('metalsheets_auto_backup');
+                await clearIndexedDB();
+
+                showResult(true, '✅ تم حذف قاعدة البيانات! / Database cleared!');
+                await displayStorageInfo();
+
+            } catch (error) {
+                showResult(false, `❌ خطأ / Error: ${error.message}`);
+            } finally {
+                setLoading(button, false);
+            }
+        }
+
+        // Refresh storage info
+        async function refreshStorageInfo() {
+            const button = event.target;
+            setLoading(button, true);
+
+            try {
+                await displayStorageInfo();
+                showResult(true, '✅ تم تحديث المعلومات! / Info refreshed!');
+            } catch (error) {
+                showResult(false, `❌ خطأ / Error: ${error.message}`);
+            } finally {
+                setLoading(button, false);
+            }
+        }
+
+        // Go to app
+        function goToApp() {
+            window.location.href = '/';
+        }
+
+        // Initialize on load
+        window.addEventListener('load', () => {
+            displayStorageInfo();
+        });
+    </script>
+</body>
+</html>

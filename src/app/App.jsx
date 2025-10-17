@@ -419,7 +419,7 @@ function App() {
             >
               <Drawer
                 variant="temporary"
-                anchor="right"
+                anchor="left"
                 open={mobileOpen}
                 onClose={handleDrawerToggle}
                 ModalProps={{ keepMounted: true }}
@@ -436,6 +436,7 @@ function App() {
 
               <Drawer
                 variant="permanent"
+                anchor="left"
                 sx={{
                   display: { xs: 'none', md: 'block' },
                   '& .MuiDrawer-paper': {

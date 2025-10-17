@@ -264,7 +264,10 @@ export default function WeightPriceEntry({
                     fullWidth
                     type="number"
                     label="الوزن الإجمالي (كغ)"
-                    value={formData.total_weight || ''}
+                    value={(() => {
+                      const calculated = (Number(formData.weight_per_sheet) || 0) * (Number(quantity) || 0);
+                      return calculated > 0 ? calculated.toFixed(3) : '';
+                    })()}
                     disabled
                     helperText={`محسوب: ${quantity} × ${formData.weight_per_sheet || 0} كغ`}
                     InputLabelProps={{ shrink: true }}
@@ -298,7 +301,14 @@ export default function WeightPriceEntry({
                     fullWidth
                     type="number"
                     label="وزن القطعة الواحدة (كغ)"
-                    value={formData.weight_per_sheet || ''}
+                    value={(() => {
+                      const qty = Number(quantity) || 0;
+                      const total = Number(formData.total_weight) || 0;
+                      if (qty > 0 && total > 0) {
+                        return (total / qty).toFixed(3);
+                      }
+                      return '';
+                    })()}
                     disabled
                     helperText={`محسوب: ${formData.total_weight || 0} ÷ ${quantity} كغ`}
                     InputLabelProps={{ shrink: true }}

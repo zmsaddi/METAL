@@ -261,7 +261,7 @@ export default function InventoryTab() {
     }
   }, [sheetForm.metal_type_id]);
 
-  // Auto-generate code when dimensions/grade/finish change
+  // Auto-generate code when dimensions/grade/finish change (for batches)
   useEffect(() => {
     if (autoGenerateCode && sheetForm.metal_type_id && sheetForm.length_mm && sheetForm.width_mm && sheetForm.thickness_mm) {
       const generated = generateSheetCode(
@@ -276,6 +276,22 @@ export default function InventoryTab() {
       setSheetForm(prev => ({ ...prev, code: generated }));
     }
   }, [autoGenerateCode, sheetForm.metal_type_id, sheetForm.length_mm, sheetForm.width_mm, sheetForm.thickness_mm, sheetForm.grade_id, sheetForm.finish_id]);
+
+  // Auto-generate code when dimensions/grade/finish change (for remnants with R prefix)
+  useEffect(() => {
+    if (autoGenerateCode && remnantForm.metal_type_id && remnantForm.length_mm && remnantForm.width_mm && remnantForm.thickness_mm) {
+      const generated = generateSheetCode(
+        Number(remnantForm.metal_type_id),
+        Number(remnantForm.length_mm),
+        Number(remnantForm.width_mm),
+        Number(remnantForm.thickness_mm),
+        remnantForm.grade_id ? Number(remnantForm.grade_id) : null,
+        remnantForm.finish_id ? Number(remnantForm.finish_id) : null,
+        true // isRemnant - This adds the "R" prefix
+      );
+      setRemnantForm(prev => ({ ...prev, code: generated }));
+    }
+  }, [autoGenerateCode, remnantForm.metal_type_id, remnantForm.length_mm, remnantForm.width_mm, remnantForm.thickness_mm, remnantForm.grade_id, remnantForm.finish_id]);
 
   const resetFilters = () => {
     setSearchTerm('');
@@ -467,6 +483,13 @@ export default function InventoryTab() {
     setOpenAddDialog(true);
   };
 
+  // Listen for dashboard events for Add Batch
+  useEffect(() => {
+    const handler = () => handleOpenAddDialog();
+    window.addEventListener('openAddBatch', handler);
+    return () => window.removeEventListener('openAddBatch', handler);
+  }, [metalTypes, paymentMethods]);
+
   const handleCloseAddDialog = () => {
     setOpenAddDialog(false);
     setError('');
@@ -514,6 +537,13 @@ export default function InventoryTab() {
     setRemnantBatchErrors({});
     setOpenAddRemnantDialog(true);
   };
+
+  // Listen for dashboard events for Add Remnant
+  useEffect(() => {
+    const handler = () => handleOpenAddRemnantDialog();
+    window.addEventListener('openAddRemnant', handler);
+    return () => window.removeEventListener('openAddRemnant', handler);
+  }, [metalTypes]);
 
   const handleCloseAddRemnantDialog = () => {
     setOpenAddRemnantDialog(false);
