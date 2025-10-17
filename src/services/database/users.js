@@ -1,5 +1,5 @@
 // src/utils/database/users.js
-import { db, tx, saveDatabase, lastId } from './core.js';
+import { db } from '@data/db';
 import bcrypt from 'bcryptjs';
 import {
   validatePassword,
@@ -29,22 +29,18 @@ export function verifyPassword(password, hash) {
    USER OPERATIONS
    ============================================ */
 
-export function getAllUsers() {
+export async function getAllUsers() {
   try {
-    const result = db.exec(`
-      SELECT id, username, display_name, is_active, created_at, created_by
-      FROM users
-      ORDER BY username ASC
-    `);
-
-    if (!result.length) return [];
-
-    const [columns, ...rows] = [result[0].columns, ...result[0].values];
-    return rows.map(row => {
-      const user = {};
-      columns.forEach((col, i) => user[col] = row[i]);
-      return user;
-    });
+    // Use Dexie to get all users
+    const users = await db.users.orderBy('username').toArray();
+    return users.map(user => ({
+      id: user.id,
+      username: user.username,
+      display_name: user.display_name,
+      is_active: user.is_active,
+      created_at: user.created_at,
+      created_by: user.created_by
+    }));
   } catch (e) {
     console.error('Get users error:', e);
     return [];
