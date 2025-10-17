@@ -3,6 +3,9 @@
  * Export all store hooks from a single location
  */
 
+import { useUIStore } from '../stores/uiStore';
+import { useAuthStore } from '../stores/authStore';
+
 export { useUIStore } from '../stores/uiStore';
 export { useAuthStore } from '../stores/authStore';
 
