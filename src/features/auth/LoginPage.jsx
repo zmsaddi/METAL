@@ -21,8 +21,8 @@ const LoginPage = () => {
         throw new Error(result.error);
       }
 
-      // Store in auth store
-      login(result.user.username, password);
+      // Store in auth store - pass the user object
+      login(result.user);
 
       // Redirect to dashboard
       navigate('/dashboard', { replace: true });

@@ -22,13 +22,8 @@ export const useAuthStore = create(
       sessionTimeout: SESSION_TIMEOUT,
 
       // Actions - Authentication
-      login: (username, password) => {
-        // Get users from localStorage (for demo - will use DB later)
-        const users = JSON.parse(localStorage.getItem('users') || '[]');
-        const user = users.find(
-          u => u.username === username && u.password === password
-        );
-
+      login: (user) => {
+        // Accept user object from authenticateUser()
         if (user) {
           const now = Date.now();
           set({
@@ -37,6 +32,7 @@ export const useAuthStore = create(
               username: user.username,
               role: user.role || 'admin',
               email: user.email,
+              display_name: user.display_name,
             },
             isAuthenticated: true,
             sessionStart: now,
