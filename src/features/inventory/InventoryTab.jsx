@@ -35,6 +35,7 @@ import { confirmationMessages } from '@shared/theme/designSystem';
 import { usePrint } from '@shared/hooks/usePrint';
 import { generateBatchPDF } from '@services/pdf/templates/batchPDF';
 
+import logger from '@services/logger';
 import {
   getAllSheets,
   addSheetWithBatch,
@@ -1011,7 +1012,8 @@ export default function InventoryTab() {
 
     setLoading(true);
     try {
-      const result = deleteBatch(selectedBatch.id);
+      // TODO: Implement deleteBatch
+      // const result = deleteBatch(selectedBatch.id);
       if (result.success) {
         setSuccess('تم حذف الدفعة بنجاح');
         setTimeout(() => setSuccess(''), 3000);

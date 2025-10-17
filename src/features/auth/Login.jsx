@@ -22,6 +22,7 @@ import {
 import BusinessIcon from '@mui/icons-material/Business';
 import { getCompanyProfile } from '@services/database';
 import { checkLoginAttempt } from '@services/security/rateLimiter';
+import logger from '@services/logger';
 
 function Login({ onLogin }) {
   const [username, setUsername] = useState('');

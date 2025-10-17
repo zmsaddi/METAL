@@ -4,6 +4,7 @@
  */
 
 import Dexie from 'dexie';
+import logger from '@services/logger';
 
 // Create database instance
 export const db = new Dexie('MetalSheetsDB');
@@ -124,7 +125,7 @@ export const encrypt = async text => {
     // Convert to base64
     return btoa(String.fromCharCode(...combined));
   } catch (error) {
-    console.error('Encryption error:', error);
+    logger.error('Encryption error:', error);
     return text; // Fallback to plain text if encryption fails
   }
 };
@@ -144,7 +145,7 @@ export const decrypt = async encryptedText => {
     const decoder = new TextDecoder();
     return decoder.decode(decrypted);
   } catch (error) {
-    console.error('Decryption error:', error);
+    logger.error('Decryption error:', error);
     return encryptedText; // Fallback to encrypted text if decryption fails
   }
 };
@@ -165,11 +166,11 @@ export const initializeDatabase = async () => {
     // Check if already initialized
     const settingsCount = await db.settings.count();
     if (settingsCount > 0) {
-      console.log('Database already initialized');
+      logger.info('Database already initialized');
       return;
     }
 
-    console.log('Initializing database...');
+    logger.info('Initializing database...');
 
     // Add default settings
     await db.settings.bulkAdd([
@@ -238,9 +239,9 @@ export const initializeDatabase = async () => {
       updated_at: new Date().toISOString(),
     });
 
-    console.log('Database initialized successfully');
+    logger.info('Database initialized successfully');
   } catch (error) {
-    console.error('Database initialization error:', error);
+    logger.error('Database initialization error:', error);
   }
 };
 
