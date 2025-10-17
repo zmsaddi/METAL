@@ -123,11 +123,27 @@ db.version(4).stores({
 
   for (const currency of currencies) {
     await tx.table('currencies').update(currency.id, {
-      is_primary: currency.code === 'IQD' ? 1 : 0,
+      is_primary: currency.code === 'USD' ? 1 : 0, // USD is primary
       is_active: 1,
       name_ar: currency.name || currency.code,
       name_en: currency.name_en || null,
       exchange_rate: currency.rate || currency.exchange_rate || 1
+    });
+  }
+
+  // Add USD as PRIMARY currency if not exists
+  const usdExists = currencies.some(c => c.code === 'USD');
+  if (!usdExists) {
+    await tx.table('currencies').add({
+      code: 'USD',
+      name_ar: 'دولار أمريكي',
+      name_en: 'US Dollar',
+      symbol: '$',
+      exchange_rate: 1, // Primary currency always has rate 1
+      is_primary: 1,
+      is_active: 1,
+      created_at: new Date().toISOString(),
+      created_by: 'system'
     });
   }
 
@@ -139,7 +155,7 @@ db.version(4).stores({
       name_ar: 'ليرة سورية',
       name_en: 'Syrian Pound',
       symbol: 'ل.س',
-      exchange_rate: 0.55, // Example rate: 1 SYP = 0.55 IQD (1 IQD = ~1.82 SYP)
+      exchange_rate: 0.000067, // 1 SYP = 0.000067 USD (or 1 USD = ~15000 SYP)
       is_primary: 0,
       is_active: 1,
       created_at: new Date().toISOString(),
@@ -147,15 +163,15 @@ db.version(4).stores({
     });
   }
 
-  // Add USD as secondary currency if not exists
-  const usdExists = currencies.some(c => c.code === 'USD');
-  if (!usdExists) {
+  // Add IQD as secondary currency if not exists
+  const iqdExists = currencies.some(c => c.code === 'IQD');
+  if (!iqdExists) {
     await tx.table('currencies').add({
-      code: 'USD',
-      name_ar: 'دولار أمريكي',
-      name_en: 'US Dollar',
-      symbol: '$',
-      exchange_rate: 1450, // Example rate: 1 USD = 1450 IQD
+      code: 'IQD',
+      name_ar: 'دينار عراقي',
+      name_en: 'Iraqi Dinar',
+      symbol: 'د.ع',
+      exchange_rate: 0.00076, // 1 IQD = 0.00076 USD (1 USD = ~1310 IQD)
       is_primary: 0,
       is_active: 0, // Inactive by default, user can activate
       created_at: new Date().toISOString(),

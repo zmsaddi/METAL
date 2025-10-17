@@ -27,11 +27,11 @@ export async function getPrimaryCurrency() {
       };
     }
 
-    // Fallback to IQD
-    return { id: null, code: 'IQD', symbol: 'د.ع', exchangeRate: 1, isPrimary: true };
+    // Fallback to USD
+    return { id: null, code: 'USD', symbol: '$', exchangeRate: 1, isPrimary: true };
   } catch (e) {
     logger.error('Get primary currency error:', e);
-    return { id: null, code: 'IQD', symbol: 'د.ع', exchangeRate: 1, isPrimary: true };
+    return { id: null, code: 'USD', symbol: '$', exchangeRate: 1, isPrimary: true };
   }
 }
 
