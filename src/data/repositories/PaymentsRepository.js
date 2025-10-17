@@ -33,6 +33,16 @@ export class PaymentsRepository extends BaseRepository {
   async findByType(paymentType) {
     return await this.findBy({ payment_type: paymentType });
   }
+
+  async findAllCustomerPayments() {
+    const all = await this.findAll();
+    return all.filter((p) => p.customer_id != null);
+  }
+
+  async findAllSupplierPayments() {
+    const all = await this.findAll();
+    return all.filter((p) => p.supplier_id != null);
+  }
 }
 
 export default new PaymentsRepository();

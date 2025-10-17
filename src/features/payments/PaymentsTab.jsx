@@ -1,10 +1,30 @@
-// src/features/payments/PaymentsTab.jsx
 import { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Card, CardContent, Grid, TextField, Button, Typography,
-  Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Alert, Chip, Paper, InputAdornment, MenuItem, Tabs, Tab,
-  FormControl, InputLabel, Select, IconButton, Tooltip
+  Box,
+  Card,
+  CardContent,
+  Grid,
+  TextField,
+  Button,
+  Typography,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Chip,
+  Paper,
+  InputAdornment,
+  MenuItem,
+  Tabs,
+  Tab,
+  FormControl,
+  InputLabel,
+  Select,
+  IconButton,
+  Tooltip,
+  CircularProgress,
 } from '@mui/material';
 
 import AddIcon from '@mui/icons-material/Add';
@@ -17,26 +37,24 @@ import UnifiedFormField from '@shared/components/common/forms/UnifiedFormField';
 import UnifiedFormDialog from '@shared/components/common/forms/UnifiedFormDialog';
 import UnifiedConfirmDialog from '@shared/components/common/dialogs/UnifiedConfirmDialog';
 import { confirmationMessages } from '@shared/theme/designSystem';
-
-import {
-  getCustomers, getSuppliers,
-  settleCustomerPayment, settleSupplierPayment,
-  getCustomerStatement, getSupplierStatement,
-  getPaymentMethodsForUI, getBaseCurrencyInfo, currencyHelpers
-} from '@services/database';
 import { safeNotes } from '@shared/utils/displayHelpers';
+import customersRepository from '@data/repositories/CustomersRepository';
+import suppliersRepository from '@data/repositories/SuppliersRepository';
+import paymentsRepository from '@data/repositories/PaymentsRepository';
+import { useUIStore } from '@state/hooks/useStores';
+import logger from '@services/logger';
 
 const fmt = (n) => Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
-const { round2 } = currencyHelpers;
 
 export default function PaymentsTab() {
+  const { showSuccess, showError } = useUIStore();
+
   const [tabValue, setTabValue] = useState(0); // 0: customers, 1: suppliers
-  const [baseCurrencyInfo, setBaseCurrencyInfo] = useState({ code: 'USD', symbol: '$' });
+  const baseCurrencyInfo = { code: 'IQD', symbol: 'د.ع' };
 
   // Data
   const [customers, setCustomers] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
-  const [paymentMethods, setPaymentMethods] = useState([]);
   const [customerPayments, setCustomerPayments] = useState([]);
   const [supplierPayments, setSupplierPayments] = useState([]);
 
@@ -50,85 +68,104 @@ export default function PaymentsTab() {
   const [selectedPersonId, setSelectedPersonId] = useState(null);
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
-  const [paymentMethod, setPaymentMethod] = useState('');
-  const [paymentCurrency, setPaymentCurrency] = useState('SYP');
+  const [paymentMethod, setPaymentMethod] = useState('نقدي');
   const [paymentNotes, setPaymentNotes] = useState('');
+  const [referenceNumber, setReferenceNumber] = useState('');
 
   // Confirmation Dialog
   const [confirmDialog, setConfirmDialog] = useState({
     open: false,
     type: 'save',
     data: null,
-    action: null
+    action: null,
   });
 
-  // Alerts
-  const [success, setSuccess] = useState('');
-  const [error, setError] = useState('');
+  // State
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+
+  const paymentMethods = [
+    { id: 1, name: 'نقدي' },
+    { id: 2, name: 'بطاقة ائتمان' },
+    { id: 3, name: 'تحويل بنكي' },
+    { id: 4, name: 'شيك' },
+  ];
 
   useEffect(() => {
     loadData();
   }, []);
 
-  const loadData = () => {
-    const currInfo = getBaseCurrencyInfo();
-    setBaseCurrencyInfo(currInfo);
-    setPaymentCurrency(currInfo.code);
+  const loadData = async () => {
+    try {
+      setInitialLoading(true);
+      logger.info('[PaymentsTab] Loading data');
 
-    setCustomers(getCustomers());
-    setSuppliers(getSuppliers());
+      const [customersData, suppliersData] = await Promise.all([
+        customersRepository.findAll(),
+        suppliersRepository.findAll(),
+      ]);
 
-    const methods = getPaymentMethodsForUI(true);
-    setPaymentMethods(methods);
+      setCustomers(customersData);
+      setSuppliers(suppliersData);
 
-    loadPayments();
+      await loadPayments(customersData, suppliersData);
+
+      logger.info('[PaymentsTab] Data loaded');
+    } catch (error) {
+      logger.error('[PaymentsTab] Error loading data', error);
+      showError('فشل في تحميل البيانات');
+    } finally {
+      setInitialLoading(false);
+    }
   };
 
-  const loadPayments = () => {
-    // Load all customer payments from statement
-    const allCustomers = getCustomers();
-    const custPay = [];
-    allCustomers.forEach(c => {
-      const stmt = getCustomerStatement(c.id);
-      stmt.forEach(t => {
-        if (t.transaction_type === 'payment') {
-          custPay.push({
-            ...t,
-            person_id: c.id,
-            person_name: c.name,
-            person_type: 'customer'
-          });
-        }
+  const loadPayments = async (customersData = customers, suppliersData = suppliers) => {
+    try {
+      // Load customer payments
+      const custPayments = await paymentsRepository.findAllCustomerPayments();
+      const enrichedCustomerPayments = custPayments.map((p) => {
+        const customer = customersData.find((c) => c.id === p.customer_id);
+        return {
+          ...p,
+          person_id: p.customer_id,
+          person_name: customer?.name || 'غير معروف',
+          person_type: 'customer',
+          transaction_date: p.payment_date,
+          transaction_type: 'payment',
+        };
       });
-    });
-    setCustomerPayments(custPay);
+      setCustomerPayments(enrichedCustomerPayments);
 
-    // Load all supplier payments from statement
-    const allSuppliers = getSuppliers();
-    const suppPay = [];
-    allSuppliers.forEach(s => {
-      const stmt = getSupplierStatement(s.id);
-      stmt.forEach(t => {
-        if (t.transaction_type === 'payment') {
-          suppPay.push({
-            ...t,
-            person_id: s.id,
-            person_name: s.name,
-            person_type: 'supplier'
-          });
-        }
+      // Load supplier payments
+      const suppPayments = await paymentsRepository.findAllSupplierPayments();
+      const enrichedSupplierPayments = suppPayments.map((p) => {
+        const supplier = suppliersData.find((s) => s.id === p.supplier_id);
+        return {
+          ...p,
+          person_id: p.supplier_id,
+          person_name: supplier?.name || 'غير معروف',
+          person_type: 'supplier',
+          transaction_date: p.payment_date,
+          transaction_type: 'payment',
+        };
       });
-    });
-    setSupplierPayments(suppPay);
+      setSupplierPayments(enrichedSupplierPayments);
+
+      logger.info('[PaymentsTab] Loaded payments', {
+        customers: enrichedCustomerPayments.length,
+        suppliers: enrichedSupplierPayments.length,
+      });
+    } catch (error) {
+      logger.error('[PaymentsTab] Error loading payments', error);
+    }
   };
 
   // Filtered payments
   const filteredPayments = useMemo(() => {
     const payments = tabValue === 0 ? customerPayments : supplierPayments;
     return payments
-      .filter(p => {
+      .filter((p) => {
         if (filterPerson && p.person_id !== parseInt(filterPerson)) return false;
         if (filterDateFrom && p.transaction_date < filterDateFrom) return false;
         if (filterDateTo && p.transaction_date > filterDateTo) return false;
@@ -146,7 +183,7 @@ export default function PaymentsTab() {
     const total = filteredPayments.reduce((sum, p) => sum + Math.abs(p.amount), 0);
     const count = filteredPayments.length;
     const today = new Date().toISOString().split('T')[0];
-    const todayPayments = filteredPayments.filter(p => p.transaction_date === today);
+    const todayPayments = filteredPayments.filter((p) => p.transaction_date === today);
     const todayTotal = todayPayments.reduce((sum, p) => sum + Math.abs(p.amount), 0);
     return { total, count, todayTotal, todayCount: todayPayments.length };
   }, [filteredPayments]);
@@ -164,10 +201,9 @@ export default function PaymentsTab() {
     setSelectedPersonId(null);
     setPaymentAmount('');
     setPaymentDate(new Date().toISOString().split('T')[0]);
-    setPaymentMethod(paymentMethods[0]?.name || '');
-    setPaymentCurrency(baseCurrencyInfo.code);
+    setPaymentMethod(paymentMethods[0]?.name || 'نقدي');
     setPaymentNotes('');
-    setError('');
+    setReferenceNumber('');
     setErrors({});
     setOpenDialog(true);
   };
@@ -195,11 +231,10 @@ export default function PaymentsTab() {
     return () => {
       window.removeEventListener('openAddPayment', handleOpenPayment);
     };
-  }, [paymentMethods, baseCurrencyInfo]);
+  }, [paymentMethods]);
 
   const handleCloseDialog = () => {
     setOpenDialog(false);
-    setError('');
     setErrors({});
   };
 
@@ -236,38 +271,47 @@ export default function PaymentsTab() {
     setLoading(true);
     try {
       const amount = parseFloat(paymentAmount);
-      let result;
+
+      logger.info('[PaymentsTab] Recording payment', {
+        type: tabValue === 0 ? 'customer' : 'supplier',
+        personId: selectedPersonId,
+        amount,
+      });
 
       if (tabValue === 0) {
-        result = settleCustomerPayment(
-          selectedPersonId,
-          amount,
-          paymentDate,
-          paymentMethod,
-          paymentNotes || null,
-          paymentCurrency
-        );
+        // Customer payment
+        await paymentsRepository.create({
+          customer_id: selectedPersonId,
+          amount: -amount,
+          payment_type: 'incoming',
+          payment_method: paymentMethod,
+          payment_date: paymentDate,
+          reference_number: referenceNumber || null,
+          notes: paymentNotes || null,
+        });
+
+        await customersRepository.updateBalance(selectedPersonId, amount, 'subtract');
       } else {
-        result = settleSupplierPayment(
-          selectedPersonId,
-          amount,
-          paymentDate,
-          paymentMethod,
-          paymentNotes || null,
-          paymentCurrency
-        );
+        // Supplier payment
+        await paymentsRepository.create({
+          supplier_id: selectedPersonId,
+          amount: -amount,
+          payment_type: 'outgoing',
+          payment_method: paymentMethod,
+          payment_date: paymentDate,
+          reference_number: referenceNumber || null,
+          notes: paymentNotes || null,
+        });
+
+        await suppliersRepository.updateBalance(selectedPersonId, amount, 'subtract');
       }
 
-      if (result.success) {
-        setSuccess('✓ تم تسجيل الدفعة بنجاح');
-        setTimeout(() => setSuccess(''), 3000);
-        handleCloseDialog();
-        loadData();
-      } else {
-        setError('فشل التسجيل: ' + result.error);
-      }
-    } catch (err) {
-      setError('حدث خطأ: ' + err.message);
+      showSuccess('تم تسجيل الدفعة بنجاح');
+      handleCloseDialog();
+      await loadData();
+    } catch (error) {
+      logger.error('[PaymentsTab] Error recording payment', error);
+      showError('فشل في تسجيل الدفعة');
     } finally {
       setLoading(false);
     }
@@ -293,8 +337,8 @@ export default function PaymentsTab() {
       case 'payment_method':
         setPaymentMethod(value);
         break;
-      case 'currency':
-        setPaymentCurrency(value);
+      case 'reference_number':
+        setReferenceNumber(value);
         break;
       case 'notes':
         setPaymentNotes(value);
@@ -317,6 +361,14 @@ export default function PaymentsTab() {
   const personList = tabValue === 0 ? customers : suppliers;
   const personLabel = tabValue === 0 ? 'الزبون' : 'المورد';
 
+  if (initialLoading) {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="60vh">
+        <CircularProgress size={60} />
+      </Box>
+    );
+  }
+
   return (
     <Box>
       <Box sx={{ mb: 3 }}>
@@ -327,9 +379,6 @@ export default function PaymentsTab() {
           تسجيل ومتابعة دفعات الزبائن والموردين
         </Typography>
       </Box>
-
-      {success && <Alert severity="success" sx={{ mb: 3, fontSize: '1rem' }}>{success}</Alert>}
-      {error && <Alert severity="error" sx={{ mb: 3, fontSize: '1rem' }} onClose={() => setError('')}>{error}</Alert>}
 
       {/* Stats Cards */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
@@ -416,14 +465,12 @@ export default function PaymentsTab() {
             <Grid item xs={12} md={3}>
               <FormControl fullWidth>
                 <InputLabel>{personLabel}</InputLabel>
-                <Select
-                  value={filterPerson}
-                  onChange={(e) => setFilterPerson(e.target.value)}
-                  label={personLabel}
-                >
+                <Select value={filterPerson} onChange={(e) => setFilterPerson(e.target.value)} label={personLabel}>
                   <MenuItem value="">الكل</MenuItem>
-                  {personList.map(p => (
-                    <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>
+                  {personList.map((p) => (
+                    <MenuItem key={p.id} value={p.id}>
+                      {p.name}
+                    </MenuItem>
                   ))}
                 </Select>
               </FormControl>
@@ -479,18 +526,40 @@ export default function PaymentsTab() {
         <Table>
           <TableHead sx={{ bgcolor: 'grey.100' }}>
             <TableRow>
-              <TableCell><Typography fontWeight={700} fontSize="1rem">التاريخ</Typography></TableCell>
-              <TableCell><Typography fontWeight={700} fontSize="1rem">{personLabel}</Typography></TableCell>
-              <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">المبلغ</Typography></TableCell>
-              <TableCell><Typography fontWeight={700} fontSize="1rem">الملاحظات</Typography></TableCell>
-              <TableCell align="center"><Typography fontWeight={700} fontSize="1rem">الرصيد بعد الدفعة</Typography></TableCell>
+              <TableCell>
+                <Typography fontWeight={700} fontSize="1rem">
+                  التاريخ
+                </Typography>
+              </TableCell>
+              <TableCell>
+                <Typography fontWeight={700} fontSize="1rem">
+                  {personLabel}
+                </Typography>
+              </TableCell>
+              <TableCell>
+                <Typography fontWeight={700} fontSize="1rem">
+                  طريقة الدفع
+                </Typography>
+              </TableCell>
+              <TableCell align="center">
+                <Typography fontWeight={700} fontSize="1rem">
+                  المبلغ
+                </Typography>
+              </TableCell>
+              <TableCell>
+                <Typography fontWeight={700} fontSize="1rem">
+                  الملاحظات
+                </Typography>
+              </TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {filteredPayments.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} align="center">
-                  <Typography color="text.secondary" py={3} fontSize="1rem">لا توجد دفعات</Typography>
+                  <Typography color="text.secondary" py={3} fontSize="1rem">
+                    لا توجد دفعات
+                  </Typography>
                 </TableCell>
               </TableRow>
             ) : (
@@ -500,12 +569,19 @@ export default function PaymentsTab() {
                     <Typography variant="body2" fontWeight={600} fontSize="0.9375rem">
                       {payment.transaction_date}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary" fontSize="0.8125rem">
-                      {new Date(payment.created_at).toLocaleString('ar-SY')}
+                    {payment.reference_number && (
+                      <Typography variant="caption" color="text.secondary" fontSize="0.8125rem">
+                        مرجع: {payment.reference_number}
+                      </Typography>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Typography variant="body2" fontSize="0.9375rem">
+                      {payment.person_name}
                     </Typography>
                   </TableCell>
                   <TableCell>
-                    <Typography variant="body2" fontSize="0.9375rem">{payment.person_name}</Typography>
+                    <Chip label={payment.payment_method} size="small" variant="outlined" />
                   </TableCell>
                   <TableCell align="center">
                     <Chip
@@ -518,16 +594,6 @@ export default function PaymentsTab() {
                   <TableCell>
                     <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">
                       {safeNotes(payment.notes) || '—'}
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography
-                      variant="body2"
-                      fontWeight={600}
-                      fontSize="0.9375rem"
-                      color={payment.balance_after > 0 ? 'error' : 'success.main'}
-                    >
-                      {fmt(payment.balance_after)} {baseCurrencyInfo.symbol}
                     </Typography>
                   </TableCell>
                 </TableRow>
@@ -558,13 +624,15 @@ export default function PaymentsTab() {
               required
               error={errors.person}
             >
-              {personList.map(p => (
-                <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>
+              {personList.map((p) => (
+                <MenuItem key={p.id} value={p.id}>
+                  {p.name}
+                </MenuItem>
               ))}
             </UnifiedFormField>
           </Grid>
 
-          <Grid item xs={12} md={6}>
+          <Grid item xs={12}>
             <UnifiedFormField
               label="المبلغ المدفوع"
               value={paymentAmount}
@@ -575,27 +643,9 @@ export default function PaymentsTab() {
               error={errors.amount}
               inputProps={{ step: 0.01, min: 0.01 }}
               InputProps={{
-                endAdornment: (
-                  <InputAdornment position="end">
-                    {baseCurrencyInfo.symbol}
-                  </InputAdornment>
-                )
+                endAdornment: <InputAdornment position="end">{baseCurrencyInfo.symbol}</InputAdornment>,
               }}
             />
-          </Grid>
-
-          <Grid item xs={12} md={6}>
-            <UnifiedFormField
-              label="العملة"
-              value={paymentCurrency}
-              onChange={handleInputChange}
-              name="currency"
-              select
-              required
-            >
-              <MenuItem value="SYP">ليرة سورية</MenuItem>
-              <MenuItem value="USD">دولار أمريكي</MenuItem>
-            </UnifiedFormField>
           </Grid>
 
           <Grid item xs={12} md={6}>
@@ -620,10 +670,22 @@ export default function PaymentsTab() {
               required
               error={errors.payment_method}
             >
-              {paymentMethods.map(pm => (
-                <MenuItem key={pm.id} value={pm.name}>{pm.name}</MenuItem>
+              {paymentMethods.map((pm) => (
+                <MenuItem key={pm.id} value={pm.name}>
+                  {pm.name}
+                </MenuItem>
               ))}
             </UnifiedFormField>
+          </Grid>
+
+          <Grid item xs={12}>
+            <UnifiedFormField
+              label="رقم المرجع"
+              value={referenceNumber}
+              onChange={handleInputChange}
+              name="reference_number"
+              helperText="اختياري - رقم الشيك، رقم التحويل، إلخ"
+            />
           </Grid>
 
           <Grid item xs={12}>
