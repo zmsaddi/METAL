@@ -1,5 +1,5 @@
-// src/utils/database/currencies.js
-import { db, saveDatabase, safe, lastId, getCurrentUser } from './core.js';
+// src/services/database/currencies.js
+import { db } from '@data/db';
 import { validators, parseDbError } from './validators.js';
 import { getCompanyProfile } from './profile.js';
 
@@ -7,28 +7,25 @@ import { getCompanyProfile } from './profile.js';
    CURRENCY INFO HELPER
    ============================================ */
 
-export function getBaseCurrencyInfo() {
-  if (!db) return { code: 'USD', symbol: '$', exchangeRate: 1 };
-  
+export async function getBaseCurrencyInfo() {
   try {
-    const profile = getCompanyProfile();
+    const profile = await getCompanyProfile();
     const baseCurrency = profile?.base_currency || 'USD';
-    
-    const stmt = db.prepare('SELECT code, symbol, exchange_rate FROM currencies WHERE code = ?');
-    stmt.bind([baseCurrency]);
-    
-    let info = { code: baseCurrency, symbol: '$', exchangeRate: 1 };
-    if (stmt.step()) {
-      const row = stmt.getAsObject();
-      info = {
-        code: row.code,
-        symbol: row.symbol,
-        exchangeRate: row.exchange_rate || 1
+
+    const currency = await db.currencies
+      .where('code')
+      .equals(baseCurrency)
+      .first();
+
+    if (currency) {
+      return {
+        code: currency.code,
+        symbol: currency.symbol,
+        exchangeRate: currency.exchange_rate || 1
       };
     }
-    stmt.free();
-    
-    return info;
+
+    return { code: baseCurrency, symbol: '$', exchangeRate: 1 };
   } catch (e) {
     console.error('Get base currency info error:', e);
     return { code: 'USD', symbol: '$', exchangeRate: 1 };
@@ -39,111 +36,96 @@ export function getBaseCurrencyInfo() {
    CURRENCIES MANAGEMENT
    ============================================ */
 
-export function getCurrencies(activeOnly = false) {
-  if (!db) return [];
-  
+export async function getCurrencies(activeOnly = false) {
   try {
-    const sql = activeOnly 
-      ? 'SELECT * FROM currencies WHERE is_active = 1 ORDER BY code'
-      : 'SELECT * FROM currencies ORDER BY code';
-    
-    const stmt = db.prepare(sql);
-    const currencies = [];
-    
-    while (stmt.step()) {
-      const row = stmt.getAsObject();
-      currencies.push({
-        id: row.id,
-        code: row.code,
-        name_ar: row.name_ar,
-        name_en: row.name_en,
-        symbol: row.symbol,
-        exchange_rate: row.exchange_rate,
-        is_active: row.is_active,
-        created_at: row.created_at
-      });
+    let query = db.currencies.orderBy('code');
+
+    if (activeOnly) {
+      const allCurrencies = await query.toArray();
+      return allCurrencies.filter(c => c.is_active === 1);
     }
-    stmt.free();
-    
-    return currencies;
+
+    const currencies = await query.toArray();
+
+    return currencies.map(row => ({
+      id: row.id,
+      code: row.code,
+      name_ar: row.name_ar,
+      name_en: row.name_en,
+      symbol: row.symbol,
+      exchange_rate: row.exchange_rate,
+      is_active: row.is_active,
+      created_at: row.created_at
+    }));
   } catch (e) {
     console.error('Get currencies error:', e);
     return [];
   }
 }
 
-export function addCurrency(data) {
+export async function addCurrency(data) {
   try {
     const errors = [];
-    
+
     const codeError = validators.required(data.code, 'كود العملة');
     if (codeError) errors.push(codeError);
-    
+
     const nameArError = validators.required(data.name_ar, 'اسم العملة بالعربي');
     if (nameArError) errors.push(nameArError);
-    
+
     const rateError = validators.positiveNumber(data.exchange_rate, 'سعر الصرف');
     if (rateError) errors.push(rateError);
-    
+
     if (errors.length > 0) {
       return { success: false, error: errors.join('. ') };
     }
-    
-    const stmt = db.prepare(`INSERT INTO currencies
-      (code, name_ar, name_en, symbol, exchange_rate, is_active, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`);
 
-    stmt.run([
-      data.code.toUpperCase().trim(),
-      data.name_ar.trim(),
-      data.name_en ? data.name_en.trim() : null,
-      data.symbol || data.code,
-      safe(data.exchange_rate, 1),
-      data.is_active ? 1 : 0,
-      getCurrentUser()
-    ]);
-    stmt.free();
-    
-    saveDatabase();
-    return { success: true, id: lastId() };
-    
+    // Get current user from auth store
+    const authStore = JSON.parse(localStorage.getItem('auth-store') || '{}');
+    const currentUser = authStore?.state?.user?.username || 'system';
+
+    const id = await db.currencies.add({
+      code: data.code.toUpperCase().trim(),
+      name_ar: data.name_ar.trim(),
+      name_en: data.name_en ? data.name_en.trim() : null,
+      symbol: data.symbol || data.code,
+      exchange_rate: parseFloat(data.exchange_rate) || 1,
+      is_active: data.is_active ? 1 : 0,
+      created_by: currentUser,
+      created_at: new Date().toISOString()
+    });
+
+    return { success: true, id };
+
   } catch (e) {
     console.error('Add currency error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
 
-export function updateCurrency(currencyId, data) {
+export async function updateCurrency(currencyId, data) {
   try {
     const rateError = validators.positiveNumber(data.exchange_rate, 'سعر الصرف');
     if (rateError) {
       return { success: false, error: rateError };
     }
-    
-    const stmt = db.prepare(`UPDATE currencies SET
-      name_ar = ?,
-      name_en = ?,
-      symbol = ?,
-      exchange_rate = ?,
-      is_active = ?,
-      updated_by = ?,
-      updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?`);
 
-    stmt.run([
-      data.name_ar.trim(),
-      data.name_en ? data.name_en.trim() : null,
-      data.symbol || data.code,
-      safe(data.exchange_rate, 1),
-      data.is_active ? 1 : 0,
-      getCurrentUser(),
-      currencyId
-    ]);
-    stmt.free();
-    
-    saveDatabase();
+    // Get current user from auth store
+    const authStore = JSON.parse(localStorage.getItem('auth-store') || '{}');
+    const currentUser = authStore?.state?.user?.username || 'system';
+
+    await db.currencies.update(currencyId, {
+      name_ar: data.name_ar.trim(),
+      name_en: data.name_en ? data.name_en.trim() : null,
+      symbol: data.symbol || data.code,
+      exchange_rate: parseFloat(data.exchange_rate) || 1,
+      is_active: data.is_active ? 1 : 0,
+      updated_by: currentUser,
+      updated_at: new Date().toISOString()
+    });
+
     return { success: true };
-    
+
   } catch (e) {
     console.error('Update currency error:', e);
     return { success: false, error: parseDbError(e) };
