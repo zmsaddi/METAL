@@ -63,7 +63,7 @@ export function getAllSales() {
     
     return sales;
   } catch (e) {
-    console.error('Get all sales error:', e);
+    logger.error('Get all sales error:', e);
     return [];
   }
 }
@@ -196,7 +196,7 @@ export function getSaleById(saleId) {
     
     return sale;
   } catch (e) {
-    console.error('Get sale by id error:', e);
+    logger.error('Get sale by id error:', e);
     return null;
   }
 }
@@ -452,7 +452,7 @@ export function processSale(saleData) {
     
   } catch (e) {
     tx.rollback();
-    console.error('Process sale error:', e);
+    logger.error('Process sale error:', e);
 
     // Show global error notification
     withErrorHandler(
@@ -537,7 +537,7 @@ export function deleteSale(saleId) {
     
   } catch (e) {
     tx.rollback();
-    console.error('Delete sale error:', e);
+    logger.error('Delete sale error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }

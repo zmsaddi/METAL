@@ -1,6 +1,7 @@
 // src/services/database/metalTypes.js
 import { db } from '@data/db';
 import { validators, parseDbError } from './validators.js';
+import logger from '@services/logger';
 
 // Re-export code generator for convenience (note: this will need updating if generateSheetCode is still needed)
 // export { generateSheetCode };
@@ -30,7 +31,7 @@ export async function getMetalTypes(activeOnly = false) {
       created_at: row.created_at
     }));
   } catch (e) {
-    console.error('Get metal types error:', e);
+    logger.error('Get metal types error:', e);
     return [];
   }
 }
@@ -71,7 +72,7 @@ export async function addMetalType(data) {
     return { success: true, id };
 
   } catch (e) {
-    console.error('Add metal type error:', e);
+    logger.error('Add metal type error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -95,7 +96,7 @@ export async function updateMetalType(metalId, data) {
     return { success: true };
 
   } catch (e) {
-    console.error('Update metal type error:', e);
+    logger.error('Update metal type error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -138,7 +139,7 @@ export async function getGrades(metalTypeId = null, activeOnly = false) {
         return a.metal_type_id - b.metal_type_id;
       });
   } catch (e) {
-    console.error('Get grades error:', e);
+    logger.error('Get grades error:', e);
     return [];
   }
 }
@@ -172,7 +173,7 @@ export async function addGrade(data) {
     return { success: true, id };
 
   } catch (e) {
-    console.error('Add grade error:', e);
+    logger.error('Add grade error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -193,7 +194,7 @@ export async function updateGrade(gradeId, data) {
     return { success: true };
 
   } catch (e) {
-    console.error('Update grade error:', e);
+    logger.error('Update grade error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -237,7 +238,7 @@ export async function getFinishes(metalTypeId = null, activeOnly = false) {
         return a.metal_type_id - b.metal_type_id;
       });
   } catch (e) {
-    console.error('Get finishes error:', e);
+    logger.error('Get finishes error:', e);
     return [];
   }
 }
@@ -272,7 +273,7 @@ export async function addFinish(data) {
     return { success: true, id };
 
   } catch (e) {
-    console.error('Add finish error:', e);
+    logger.error('Add finish error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -294,7 +295,7 @@ export async function updateFinish(finishId, data) {
     return { success: true };
 
   } catch (e) {
-    console.error('Update finish error:', e);
+    logger.error('Update finish error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }

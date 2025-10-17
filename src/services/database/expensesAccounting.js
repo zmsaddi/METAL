@@ -154,7 +154,7 @@ export function addExpenseWithAccounting(data) {
 
   } catch (e) {
     tx.rollback();
-    console.error('Add expense with accounting error:', e);
+    logger.error('Add expense with accounting error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -254,7 +254,7 @@ export function createBudget(data) {
     return { success: true, id: lastId() };
 
   } catch (e) {
-    console.error('Create budget error:', e);
+    logger.error('Create budget error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -318,7 +318,7 @@ export function getBudgetStatus(categoryCode, year, month = null) {
     };
 
   } catch (e) {
-    console.error('Get budget status error:', e);
+    logger.error('Get budget status error:', e);
     return null;
   }
 }
@@ -375,7 +375,7 @@ export function getRecurringExpensesDue(date = null) {
     return expenses;
 
   } catch (e) {
-    console.error('Get recurring expenses due error:', e);
+    logger.error('Get recurring expenses due error:', e);
     return [];
   }
 }
@@ -523,7 +523,7 @@ export function getExpenseAnalytics(fromDate, toDate) {
     };
 
   } catch (e) {
-    console.error('Get expense analytics error:', e);
+    logger.error('Get expense analytics error:', e);
     return null;
   }
 }
@@ -547,7 +547,7 @@ export function submitExpenseForApproval(expenseId) {
     return { success: true };
 
   } catch (e) {
-    console.error('Submit expense for approval error:', e);
+    logger.error('Submit expense for approval error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -592,7 +592,7 @@ export function approveExpense(expenseId, approvedBy, notes = null) {
 
   } catch (e) {
     tx.rollback();
-    console.error('Approve expense error:', e);
+    logger.error('Approve expense error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -622,7 +622,7 @@ export function rejectExpense(expenseId, rejectedBy, reason) {
     return { success: true };
 
   } catch (e) {
-    console.error('Reject expense error:', e);
+    logger.error('Reject expense error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -704,7 +704,7 @@ export function exportExpensesForTax(year) {
     return taxReport;
 
   } catch (e) {
-    console.error('Export expenses for tax error:', e);
+    logger.error('Export expenses for tax error:', e);
     return [];
   }
 }

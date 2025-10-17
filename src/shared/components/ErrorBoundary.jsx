@@ -1,4 +1,5 @@
 // src/components/ErrorBoundary.jsx
+import logger from '@services/logger';
 import React from 'react';
 import { Box, Card, CardContent, Typography, Button, Alert } from '@mui/material';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
@@ -25,7 +26,7 @@ class ErrorBoundary extends React.Component {
     });
     
     // تسجيل الخطأ (اختياري)
-    console.error('ErrorBoundary caught an error:', error, errorInfo);
+    logger.error('ErrorBoundary caught an error:', error, errorInfo);
   }
 
   handleReset = () => {

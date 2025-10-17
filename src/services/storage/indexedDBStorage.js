@@ -1,4 +1,5 @@
 // src/services/storage/indexedDBStorage.js
+import logger from '@services/logger';
 /**
  * IndexedDB Storage Layer for Large Database Support
  *
@@ -97,7 +98,7 @@ export async function saveToIndexedDB(data, key = DB_KEY) {
     });
 
   } catch (error) {
-    console.error('IndexedDB save error:', error);
+    logger.error('IndexedDB save error:', error);
     return {
       success: false,
       error: error.message || 'خطأ غير معروف'
@@ -149,7 +150,7 @@ export async function loadFromIndexedDB(key = DB_KEY) {
     });
 
   } catch (error) {
-    console.error('IndexedDB load error:', error);
+    logger.error('IndexedDB load error:', error);
     return {
       success: false,
       error: error.message || 'خطأ غير معروف'
@@ -183,7 +184,7 @@ export async function deleteFromIndexedDB(key = DB_KEY) {
     });
 
   } catch (error) {
-    console.error('IndexedDB delete error:', error);
+    logger.error('IndexedDB delete error:', error);
     return {
       success: false,
       error: error.message || 'خطأ غير معروف'
@@ -221,7 +222,7 @@ export async function getStorageInfo() {
       };
     }
   } catch (error) {
-    console.error('Storage info error:', error);
+    logger.error('Storage info error:', error);
     return {
       success: false,
       error: error.message
@@ -247,7 +248,7 @@ export function isIndexedDBAvailable() {
  */
 export async function migrateFromLocalStorage() {
   try {
-    console.log('🔄 بدء ترحيل البيانات من localStorage إلى IndexedDB...');
+    logger.info('🔄 بدء ترحيل البيانات من localStorage إلى IndexedDB...');
 
     // Check if data exists in localStorage
     const localData = localStorage.getItem('metalsheets_database');
@@ -268,7 +269,7 @@ export async function migrateFromLocalStorage() {
       const saveResult = await saveToIndexedDB(localData, DB_KEY);
       if (saveResult.success) {
         migratedCount++;
-        console.log('✅ تم ترحيل قاعدة البيانات الرئيسية');
+        logger.info('✅ تم ترحيل قاعدة البيانات الرئيسية');
       } else {
         throw new Error('فشل ترحيل قاعدة البيانات الرئيسية');
       }
@@ -279,7 +280,7 @@ export async function migrateFromLocalStorage() {
       const saveBackupResult = await saveToIndexedDB(localBackup, BACKUP_KEY);
       if (saveBackupResult.success) {
         migratedCount++;
-        console.log('✅ تم ترحيل النسخة الاحتياطية');
+        logger.info('✅ تم ترحيل النسخة الاحتياطية');
       }
     }
 
@@ -294,7 +295,7 @@ export async function migrateFromLocalStorage() {
     };
 
   } catch (error) {
-    console.error('Migration error:', error);
+    logger.error('Migration error:', error);
     return {
       success: false,
       error: error.message || 'فشل الترحيل'

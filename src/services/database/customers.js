@@ -40,7 +40,7 @@ export function getCustomers(activeOnly = true) {
     
     return customers;
   } catch (e) {
-    console.error('Get customers error:', e);
+    logger.error('Get customers error:', e);
     return [];
   }
 }
@@ -96,7 +96,7 @@ export function addCustomer(data) {
     return { success: true, id: lastId() };
 
   } catch (e) {
-    console.error('Add customer error:', e);
+    logger.error('Add customer error:', e);
     withErrorHandler(() => { throw e; }, 'إضافة عميل', { details: { data } });
     return { success: false, error: parseDbError(e) };
   }
@@ -139,7 +139,7 @@ export function updateCustomer(customerId, data) {
     return { success: true };
 
   } catch (e) {
-    console.error('Update customer error:', e);
+    logger.error('Update customer error:', e);
     withErrorHandler(() => { throw e; }, 'تحديث بيانات العميل', { details: { customerId, data } });
     return { success: false, error: parseDbError(e) };
   }
@@ -171,7 +171,7 @@ export function deleteCustomer(customerId) {
     return { success: true };
     
   } catch (e) {
-    console.error('Delete customer error:', e);
+    logger.error('Delete customer error:', e);
     withErrorHandler(() => { throw e; }, 'حذف العميل', { details: { customerId } });
     return { success: false, error: parseDbError(e) };
   }

@@ -92,7 +92,7 @@ export function getProfitBreakdown(dateFrom = null, dateTo = null) {
     };
     
   } catch (e) {
-    console.error('Get profit breakdown error:', e);
+    logger.error('Get profit breakdown error:', e);
     return {
       materials: { revenue: 0, cogs: 0, gross: 0 },
       services: { revenue: 0, cost: 0, gross: 0 },
@@ -168,7 +168,7 @@ export function getBestSellingMaterials(dateFrom = null, dateTo = null, limit = 
     
     return materials;
   } catch (e) {
-    console.error('Get best selling materials error:', e);
+    logger.error('Get best selling materials error:', e);
     return [];
   }
 }
@@ -230,7 +230,7 @@ export function getBestSellingServices(dateFrom = null, dateTo = null, limit = 1
     
     return services;
   } catch (e) {
-    console.error('Get best selling services error:', e);
+    logger.error('Get best selling services error:', e);
     return [];
   }
 }
@@ -288,7 +288,7 @@ export function getExpensesSummaryByCategory(dateFrom = null, dateTo = null) {
     
     return summary;
   } catch (e) {
-    console.error('Get expenses summary error:', e);
+    logger.error('Get expenses summary error:', e);
     return [];
   }
 }
@@ -324,7 +324,7 @@ export function getInventoryValue() {
     
     return result;
   } catch (e) {
-    console.error('Get inventory value error:', e);
+    logger.error('Get inventory value error:', e);
     return { totalCost: 0, totalQuantity: 0, totalWeight: 0 };
   }
 }
@@ -384,7 +384,7 @@ export function getTopCustomers(dateFrom = null, dateTo = null, limit = 10) {
     
     return customers;
   } catch (e) {
-    console.error('Get top customers error:', e);
+    logger.error('Get top customers error:', e);
     return [];
   }
 }
@@ -464,7 +464,7 @@ export function getSalesSummary(dateFrom = null, dateTo = null) {
     
     return summary;
   } catch (e) {
-    console.error('Get sales summary error:', e);
+    logger.error('Get sales summary error:', e);
     return {
       totalSales: 0,
       totalInvoices: 0,

@@ -27,7 +27,7 @@ export async function getBaseCurrencyInfo() {
 
     return { code: baseCurrency, symbol: '$', exchangeRate: 1 };
   } catch (e) {
-    console.error('Get base currency info error:', e);
+    logger.error('Get base currency info error:', e);
     return { code: 'USD', symbol: '$', exchangeRate: 1 };
   }
 }
@@ -58,7 +58,7 @@ export async function getCurrencies(activeOnly = false) {
       created_at: row.created_at
     }));
   } catch (e) {
-    console.error('Get currencies error:', e);
+    logger.error('Get currencies error:', e);
     return [];
   }
 }
@@ -98,7 +98,7 @@ export async function addCurrency(data) {
     return { success: true, id };
 
   } catch (e) {
-    console.error('Add currency error:', e);
+    logger.error('Add currency error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -127,7 +127,7 @@ export async function updateCurrency(currencyId, data) {
     return { success: true };
 
   } catch (e) {
-    console.error('Update currency error:', e);
+    logger.error('Update currency error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }

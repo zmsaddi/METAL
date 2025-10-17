@@ -28,7 +28,7 @@ export function recordInventoryMovement(movementType, sheetId, batchId, quantity
     stmt.free();
     
   } catch (e) {
-    console.error('Record inventory movement error:', e);
+    logger.error('Record inventory movement error:', e);
   }
 }
 
@@ -90,7 +90,7 @@ export function getAllSheets() {
     
     return sheets;
   } catch (e) {
-    console.error('Get all sheets error:', e);
+    logger.error('Get all sheets error:', e);
     return [];
   }
 }
@@ -283,7 +283,7 @@ export function addSheetWithBatch(sheetData, batchData) {
     
   } catch (e) {
     tx.rollback();
-    console.error('Add sheet with batch error:', e);
+    logger.error('Add sheet with batch error:', e);
 
     // Show global error notification
     withErrorHandler(
@@ -341,7 +341,7 @@ export function getBatchesBySheetId(sheetId, includeEmpty = false) {
     
     return batches;
   } catch (e) {
-    console.error('Get batches error:', e);
+    logger.error('Get batches error:', e);
     return [];
   }
 }
@@ -387,7 +387,7 @@ export function getBatchById(batchId) {
     
     return batch;
   } catch (e) {
-    console.error('Get batch by id error:', e);
+    logger.error('Get batch by id error:', e);
     return null;
   }
 }
@@ -465,7 +465,7 @@ export function addBatchToSheet(data) {
     
   } catch (e) {
     tx.rollback();
-    console.error('Add batch error:', e);
+    logger.error('Add batch error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -525,7 +525,7 @@ export function updateBatch(batchId, updates) {
     
   } catch (e) {
     tx.rollback();
-    console.error('Update batch error:', e);
+    logger.error('Update batch error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -549,7 +549,7 @@ export function pruneEmptyBatches() {
     
     return { success: true, count: changes };
   } catch (e) {
-    console.error('Prune empty batches error:', e);
+    logger.error('Prune empty batches error:', e);
     return { success: false, count: 0, error: parseDbError(e) };
   }
 }

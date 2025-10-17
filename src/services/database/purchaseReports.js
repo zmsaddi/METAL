@@ -75,7 +75,7 @@ export function getPurchasesBySupplier(supplierId = null, startDate = null, endD
     
     return purchases;
   } catch (e) {
-    console.error('Get purchases by supplier error:', e);
+    logger.error('Get purchases by supplier error:', e);
     return [];
   }
 }
@@ -191,7 +191,7 @@ export function getPurchasesSummary(startDate = null, endDate = null) {
       by_material
     };
   } catch (e) {
-    console.error('Get purchases summary error:', e);
+    logger.error('Get purchases summary error:', e);
     return {
       total_purchases: 0,
       total_cost: 0,

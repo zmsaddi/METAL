@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import logger from '@services/logger';
 import { generatePDF, printPDF } from '@services/pdf/pdfService';
 
 const MARGIN_PRESETS = {
@@ -55,7 +56,7 @@ export function usePrint() {
 
       await new Promise(resolve => setTimeout(resolve, 500));
     } catch (error) {
-      console.error('Print error:', error);
+      logger.error('Print error:', error);
       throw error;
     } finally {
       setIsPrinting(false);
@@ -74,7 +75,7 @@ export function usePrint() {
       printPDF(docDefinition);
       await new Promise(resolve => setTimeout(resolve, 500));
     } catch (error) {
-      console.error('Quick print error:', error);
+      logger.error('Quick print error:', error);
       throw error;
     } finally {
       setIsPrinting(false);
@@ -87,7 +88,7 @@ export function usePrint() {
       generatePDF(docDefinition, filename, true);
       await new Promise(resolve => setTimeout(resolve, 500));
     } catch (error) {
-      console.error('Quick PDF error:', error);
+      logger.error('Quick PDF error:', error);
       throw error;
     } finally {
       setIsPrinting(false);

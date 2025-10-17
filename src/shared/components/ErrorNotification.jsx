@@ -1,4 +1,5 @@
 // src/components/ErrorNotification.jsx
+import logger from '@services/logger';
 import React, { useState, useEffect } from 'react';
 import {
   Snackbar,
@@ -49,7 +50,7 @@ ${error?.stack ? `\nStack Trace:\n${error.stack}` : ''}
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
-      console.error('Failed to copy error:', err);
+      logger.error('Failed to copy error:', err);
     }
   };
 

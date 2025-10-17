@@ -11,7 +11,7 @@ export async function getCompanyProfile() {
   try {
     // Check if db is ready
     if (!db || !db.company_profile) {
-      console.warn('Database not ready yet');
+      logger.warn('Database not ready yet');
       return null;
     }
 
@@ -39,7 +39,7 @@ export async function getCompanyProfile() {
 
     return null;
   } catch (e) {
-    console.error('Get company profile error:', e);
+    logger.error('Get company profile error:', e);
     return null;
   }
 }
@@ -90,7 +90,7 @@ export async function updateCompanyProfile(data) {
     return { success: true };
 
   } catch (e) {
-    console.error('Update company profile error:', e);
+    logger.error('Update company profile error:', e);
     withErrorHandler(() => { throw e; }, 'تحديث بيانات الشركة', { details: { data } });
     return { success: false, error: parseDbError(e) };
   }

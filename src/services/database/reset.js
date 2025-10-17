@@ -65,7 +65,7 @@ export function clearTransactionalData() {
 
   } catch (e) {
     db.run('ROLLBACK');
-    console.error('Clear transactional data error:', e);
+    logger.error('Clear transactional data error:', e);
     return { success: false, error: e.message };
   }
 }
@@ -108,7 +108,7 @@ export function clearMasterData() {
 
   } catch (e) {
     db.run('ROLLBACK');
-    console.error('Clear master data error:', e);
+    logger.error('Clear master data error:', e);
     return { success: false, error: e.message };
   }
 }
@@ -179,7 +179,7 @@ export function resetDatabaseToInitialState() {
 
   } catch (e) {
     db.run('ROLLBACK');
-    console.error('Reset database error:', e);
+    logger.error('Reset database error:', e);
     return { success: false, error: e.message };
   }
 }
@@ -228,7 +228,7 @@ export function completelyWipeDatabase() {
 
   } catch (e) {
     db.run('ROLLBACK');
-    console.error('Complete wipe error:', e);
+    logger.error('Complete wipe error:', e);
     return { success: false, error: e.message };
   }
 }
@@ -267,7 +267,7 @@ export function getDatabaseStats() {
     return stats;
 
   } catch (e) {
-    console.error('Get database stats error:', e);
+    logger.error('Get database stats error:', e);
     return null;
   }
 }
@@ -323,7 +323,7 @@ export function exportDatabaseToJSON() {
     };
 
   } catch (e) {
-    console.error('Export database error:', e);
+    logger.error('Export database error:', e);
     return { success: false, error: e.message };
   }
 }

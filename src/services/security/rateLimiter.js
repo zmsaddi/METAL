@@ -1,4 +1,5 @@
 // src/utils/security/rateLimiter.js
+import logger from '@services/logger';
 // Rate Limiting Module for API and Database Operations
 
 /**
@@ -384,7 +385,7 @@ class RateLimiter {
 
         next();
       } catch (error) {
-        console.error('Rate limiter error:', error);
+        logger.error('Rate limiter error:', error);
         // Don't block on error
         next();
       }

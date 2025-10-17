@@ -252,7 +252,7 @@ export default function InventoryTab() {
       const methods = await getPaymentMethodsForUI(true);
       setPaymentMethods(Array.isArray(methods) ? methods : []);
     } catch (error) {
-      console.error("[InventoryTab] Error loading data:", error);
+      logger.error("[InventoryTab] Error loading data:", error);
       setError("فشل في تحميل البيانات");
     } finally {
       setInitialLoading(false);

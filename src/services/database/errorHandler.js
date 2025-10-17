@@ -14,7 +14,7 @@ export function withErrorHandler(operation, context = 'Database Operation', opti
   try {
     return operation();
   } catch (error) {
-    console.error(`[${context}] Database Error:`, error);
+    logger.error(`[${context}] Database Error:`, error);
 
     // Parse the error message
     const errorMessage = error.message || String(error);
@@ -82,7 +82,7 @@ export function withErrorHandler(operation, context = 'Database Operation', opti
       });
     } else {
       // Fallback to console if global handler not available
-      console.error('Global error handler not available. Error:', {
+      logger.error('Global error handler not available. Error:', {
         context,
         message: userMessage,
         code: errorCode,
@@ -110,7 +110,7 @@ export async function withErrorHandlerAsync(operation, context = 'Database Opera
   try {
     return await operation();
   } catch (error) {
-    console.error(`[${context}] Database Error:`, error);
+    logger.error(`[${context}] Database Error:`, error);
 
     // Parse the error message (same logic as sync version)
     const errorMessage = error.message || String(error);

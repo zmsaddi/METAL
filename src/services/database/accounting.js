@@ -28,7 +28,7 @@ export function getCustomerBalance(customerId) {
     
     return balance;
   } catch (e) {
-    console.error('Get customer balance error:', e);
+    logger.error('Get customer balance error:', e);
     return 0;
   }
 }
@@ -55,7 +55,7 @@ export function getSupplierBalanceFromTransactions(supplierId) {
 
     return balance;
   } catch (e) {
-    console.error('Get supplier balance from transactions error:', e);
+    logger.error('Get supplier balance from transactions error:', e);
     return 0;
   }
 }
@@ -122,7 +122,7 @@ export function getCustomerStatement(customerId, fromDate = null, toDate = null)
     
     return transactions;
   } catch (e) {
-    console.error('Get customer statement error:', e);
+    logger.error('Get customer statement error:', e);
     return [];
   }
 }
@@ -173,7 +173,7 @@ export function getSupplierStatement(supplierId, fromDate = null, toDate = null)
     
     return transactions;
   } catch (e) {
-    console.error('Get supplier statement error:', e);
+    logger.error('Get supplier statement error:', e);
     return [];
   }
 }
@@ -303,7 +303,7 @@ export function settleCustomerPayment(customerId, paymentAmount, paymentDate, pa
     
   } catch (e) {
     tx.rollback();
-    console.error('Settle customer payment error:', e);
+    logger.error('Settle customer payment error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -335,7 +335,7 @@ export function settleSupplierPayment(supplierId, paymentAmount, paymentDate, pa
     
   } catch (e) {
     tx.rollback();
-    console.error('Settle supplier payment error:', e);
+    logger.error('Settle supplier payment error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }

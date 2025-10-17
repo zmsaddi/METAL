@@ -1,4 +1,5 @@
 // src/components/common/ErrorBoundary.jsx
+import logger from '@services/logger';
 import React, { Component } from 'react';
 import {
   Alert,
@@ -61,7 +62,7 @@ class ErrorBoundary extends Component {
 
     // Log error to console in development
     if (process.env.NODE_ENV === 'development') {
-      console.error('Error caught by ErrorBoundary:', error, errorInfo);
+      logger.error('Error caught by ErrorBoundary:', error, errorInfo);
     }
 
     // Update state
@@ -349,7 +350,7 @@ export class AsyncErrorBoundary extends Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('Async error caught:', error, errorInfo);
+    logger.error('Async error caught:', error, errorInfo);
   }
 
   resetErrorBoundary = () => {

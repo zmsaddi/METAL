@@ -1,4 +1,5 @@
 // src/utils/security/encryption.js
+import logger from '@services/logger';
 /**
  * Database Encryption Module
  * Provides secure encryption/decryption for sensitive data in LocalStorage
@@ -181,7 +182,7 @@ class DatabaseEncryption {
       if (!allowFallback) {
         throw error;
       }
-      console.error('Encryption failed, falling back to obfuscation:', error);
+      logger.error('Encryption failed, falling back to obfuscation:', error);
       return this.obfuscate(data);
     }
   }
@@ -235,7 +236,7 @@ class DatabaseEncryption {
       if (!allowFallback) {
         throw error;
       }
-      console.error('Decryption failed, falling back to deobfuscation:', error);
+      logger.error('Decryption failed, falling back to deobfuscation:', error);
       return this.deobfuscate(encryptedData);
     }
   }
@@ -278,7 +279,7 @@ class DatabaseEncryption {
 
       return result;
     } catch (error) {
-      console.error('Deobfuscation failed:', error);
+      logger.error('Deobfuscation failed:', error);
       return obfuscatedData; // Return as-is if deobfuscation fails
     }
   }
@@ -311,7 +312,7 @@ class DatabaseEncryption {
       const payload = await this.encrypt(data, { allowFallback: false });
       return { payload, scheme: 'aes-gcm' };
     } catch (error) {
-      console.warn('Secure encryption unavailable, using fallback obfuscation:', error);
+      logger.warn('Secure encryption unavailable, using fallback obfuscation:', error);
       return { payload: this.obfuscate(data), scheme: 'xor' };
     }
   }

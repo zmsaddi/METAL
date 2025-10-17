@@ -46,7 +46,7 @@ function Login({ onLogin }) {
           setTimeout(loadProfile, 300); // Retry after 300ms
         }
       } catch (e) {
-        console.error('Failed to load company profile:', e);
+        logger.error('Failed to load company profile:', e);
       }
     };
     loadProfile();

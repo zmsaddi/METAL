@@ -1,4 +1,5 @@
 // src/utils/auth.js
+import logger from '@services/logger';
 // Session management and authentication utilities
 
 const SESSION_KEY = 'metalsheets_current_user';
@@ -15,7 +16,7 @@ export function saveSession(user) {
     updateLastActivity();
     return true;
   } catch (e) {
-    console.error('Failed to save session:', e);
+    logger.error('Failed to save session:', e);
     return false;
   }
 }
@@ -33,7 +34,7 @@ export function getSession() {
 
     return JSON.parse(data);
   } catch (e) {
-    console.error('Failed to get session:', e);
+    logger.error('Failed to get session:', e);
     return null;
   }
 }
@@ -44,7 +45,7 @@ export function clearSession() {
     localStorage.removeItem(LAST_ACTIVITY_KEY);
     return true;
   } catch (e) {
-    console.error('Failed to clear session:', e);
+    logger.error('Failed to clear session:', e);
     return false;
   }
 }
@@ -71,7 +72,7 @@ export function updateLastActivity() {
   try {
     localStorage.setItem(LAST_ACTIVITY_KEY, Date.now().toString());
   } catch (e) {
-    console.error('Failed to update last activity:', e);
+    logger.error('Failed to update last activity:', e);
   }
 }
 
@@ -80,7 +81,7 @@ export function getLastActivity() {
     const timestamp = localStorage.getItem(LAST_ACTIVITY_KEY);
     return timestamp ? parseInt(timestamp, 10) : null;
   } catch (e) {
-    console.error('Failed to get last activity:', e);
+    logger.error('Failed to get last activity:', e);
     return null;
   }
 }

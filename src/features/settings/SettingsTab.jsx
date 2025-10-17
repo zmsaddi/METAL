@@ -319,7 +319,7 @@ function MaterialRow({ material, onUpdated }) {
         onUpdated?.();
       }
     } catch (e) {
-      console.error('Error adding grade:', e);
+      logger.error('Error adding grade:', e);
     }
   };
 
@@ -341,7 +341,7 @@ function MaterialRow({ material, onUpdated }) {
         onUpdated?.();
       }
     } catch (e) {
-      console.error('Error updating grade:', e);
+      logger.error('Error updating grade:', e);
     }
   };
 
@@ -374,7 +374,7 @@ function MaterialRow({ material, onUpdated }) {
         onUpdated?.();
       }
     } catch (e) {
-      console.error('Error adding finish:', e);
+      logger.error('Error adding finish:', e);
     }
   };
 
@@ -400,7 +400,7 @@ function MaterialRow({ material, onUpdated }) {
         onUpdated?.();
       }
     } catch (e) {
-      console.error('Error updating finish:', e);
+      logger.error('Error updating finish:', e);
     }
   };
 
@@ -440,7 +440,7 @@ function MaterialRow({ material, onUpdated }) {
         }
       }
     } catch (e) {
-      console.error('Error deleting:', e);
+      logger.error('Error deleting:', e);
     } finally {
       setDeleteConfirm({ open: false, type: null, id: null, name: '' });
     }
@@ -1172,7 +1172,7 @@ export default function SettingsTab() {
       await loadPaymentMethods();
       await loadUsers();
     } catch (error) {
-      console.error('[SettingsTab] Error loading data:', error);
+      logger.error('[SettingsTab] Error loading data:', error);
       setError('فشل في تحميل البيانات');
     } finally {
       setInitialLoading(false);

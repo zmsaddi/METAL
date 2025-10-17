@@ -1,4 +1,5 @@
 /**
+import logger from '@services/logger';
  * UserMenu Component
  * User profile menu with account options
  */
@@ -84,7 +85,7 @@ const UserMenu = ({ anchorEl, onClose }) => {
 
   const handleHelp = () => {
     // TODO: Open help documentation
-    console.log('Help clicked');
+    logger.info('Help clicked');
     onClose();
   };
 

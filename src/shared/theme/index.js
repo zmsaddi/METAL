@@ -527,12 +527,10 @@ const components = {
     styleOverrides: {
       content: {
         fontSize: '0.9375rem',
-        '@media (min-width:960px)': {
-          fontSize: '1rem',
-        },
         fontWeight: 600,
         margin: '12px 0',
         '@media (min-width:960px)': {
+          fontSize: '1rem',
           margin: '16px 0',
         },
       },

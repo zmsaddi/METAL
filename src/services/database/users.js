@@ -42,7 +42,7 @@ export async function getAllUsers() {
       created_by: user.created_by
     }));
   } catch (e) {
-    console.error('Get users error:', e);
+    logger.error('Get users error:', e);
     return [];
   }
 }
@@ -64,7 +64,7 @@ export async function getUserById(id) {
 
     return null;
   } catch (e) {
-    console.error('Get user by id error:', e);
+    logger.error('Get user by id error:', e);
     return null;
   }
 }
@@ -90,7 +90,7 @@ export async function getUserByUsername(username) {
 
     return null;
   } catch (e) {
-    console.error('Get user by username error:', e);
+    logger.error('Get user by username error:', e);
     return null;
   }
 }

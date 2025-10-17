@@ -25,7 +25,7 @@ export async function getPaymentMethods(activeOnly = false) {
       created_at: row.created_at
     }));
   } catch (e) {
-    console.error('Get payment methods error:', e);
+    logger.error('Get payment methods error:', e);
     return [];
   }
 }
@@ -67,7 +67,7 @@ export async function addPaymentMethod(data) {
     return { success: true, id };
 
   } catch (e) {
-    console.error('Add payment method error:', e);
+    logger.error('Add payment method error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -89,7 +89,7 @@ export async function updatePaymentMethod(methodId, data) {
     return { success: true };
 
   } catch (e) {
-    console.error('Update payment method error:', e);
+    logger.error('Update payment method error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }

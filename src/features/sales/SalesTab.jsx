@@ -1368,11 +1368,11 @@ export default function SalesTab() {
                   if (result.success) {
                     savedCount++;
                     if (process.env.NODE_ENV === 'development') {
-                      console.log('✓ Remnant saved:', result.code);
+                      logger.info('✓ Remnant saved:', result.code);
                     }
                   } else {
                     errorCount++;
-                    console.error('Failed to save remnant:', result.error);
+                    logger.error('Failed to save remnant:', result.error);
                   }
                 }
 
@@ -1389,7 +1389,7 @@ export default function SalesTab() {
                 }
               } catch (err) {
                 setError('خطأ في حفظ البواقي: ' + err.message);
-                console.error('Save remnants error:', err);
+                logger.error('Save remnants error:', err);
               }
             }}
             variant="contained"

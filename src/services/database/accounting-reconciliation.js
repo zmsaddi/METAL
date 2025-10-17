@@ -36,7 +36,7 @@ export function recalculateAllSupplierBalances() {
     };
   } catch (e) {
     tx.rollback();
-    console.error('Recalculate all supplier balances error:', e);
+    logger.error('Recalculate all supplier balances error:', e);
     return { success: false, error: e.message };
   }
 }
@@ -118,7 +118,7 @@ export function recalculateSupplierBalance(supplierId) {
 
     return true;
   } catch (e) {
-    console.error('Recalculate supplier balance error:', e);
+    logger.error('Recalculate supplier balance error:', e);
     return false;
   }
 }
@@ -155,7 +155,7 @@ export function recalculateAllCustomerBalances() {
     };
   } catch (e) {
     tx.rollback();
-    console.error('Recalculate all customer balances error:', e);
+    logger.error('Recalculate all customer balances error:', e);
     return { success: false, error: e.message };
   }
 }
@@ -238,7 +238,7 @@ export function recalculateCustomerBalance(customerId) {
 
     return true;
   } catch (e) {
-    console.error('Recalculate customer balance error:', e);
+    logger.error('Recalculate customer balance error:', e);
     return false;
   }
 }
@@ -270,7 +270,7 @@ export function performCompleteReconciliation() {
       }
     };
   } catch (e) {
-    console.error('Complete reconciliation error:', e);
+    logger.error('Complete reconciliation error:', e);
     return { success: false, error: e.message };
   }
 }
@@ -370,7 +370,7 @@ export function getAccountingSummary() {
       expenses: { total: expenseTotal }
     };
   } catch (e) {
-    console.error('Get accounting summary error:', e);
+    logger.error('Get accounting summary error:', e);
     return {
       suppliers: { total: 0, totalOwed: 0, totalPaid: 0 },
       customers: { total: 0, totalOwed: 0, totalReceived: 0 },

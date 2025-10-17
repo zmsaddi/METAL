@@ -32,7 +32,7 @@ export function getExpenseCategories(activeOnly = true) {
     
     return categories;
   } catch (e) {
-    console.error('Get expense categories error:', e);
+    logger.error('Get expense categories error:', e);
     return [];
   }
 }
@@ -56,7 +56,7 @@ export function addExpenseCategory(data) {
     return { success: true, id: lastId() };
     
   } catch (e) {
-    console.error('Add expense category error:', e);
+    logger.error('Add expense category error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -76,7 +76,7 @@ export function updateExpenseCategory(categoryId, data) {
     return { success: true };
     
   } catch (e) {
-    console.error('Update expense category error:', e);
+    logger.error('Update expense category error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -137,7 +137,7 @@ export function getAllExpenses(fromDate = null, toDate = null) {
     
     return expenses;
   } catch (e) {
-    console.error('Get all expenses error:', e);
+    logger.error('Get all expenses error:', e);
     return [];
   }
 }
@@ -182,7 +182,7 @@ export function addExpense(data) {
     return { success: true, id: lastId() };
     
   } catch (e) {
-    console.error('Add expense error:', e);
+    logger.error('Add expense error:', e);
     withErrorHandler(() => { throw e; }, 'إضافة مصروف', { details: { data } });
     return { success: false, error: parseDbError(e) };
   }
@@ -232,7 +232,7 @@ export function updateExpense(expenseId, data) {
     return { success: true };
     
   } catch (e) {
-    console.error('Update expense error:', e);
+    logger.error('Update expense error:', e);
     withErrorHandler(() => { throw e; }, 'تحديث المصروف', { details: { expenseId, data } });
     return { success: false, error: parseDbError(e) };
   }
@@ -248,7 +248,7 @@ export function deleteExpense(expenseId) {
     return { success: true };
     
   } catch (e) {
-    console.error('Delete expense error:', e);
+    logger.error('Delete expense error:', e);
     withErrorHandler(() => { throw e; }, 'حذف المصروف', { details: { expenseId } });
     return { success: false, error: parseDbError(e) };
   }

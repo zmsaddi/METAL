@@ -41,7 +41,7 @@ export function getSuppliers(activeOnly = true) {
     
     return suppliers;
   } catch (e) {
-    console.error('Get suppliers error:', e);
+    logger.error('Get suppliers error:', e);
     return [];
   }
 }
@@ -97,7 +97,7 @@ export function addSupplier(data) {
     return { success: true, id: lastId() };
 
   } catch (e) {
-    console.error('Add supplier error:', e);
+    logger.error('Add supplier error:', e);
     withErrorHandler(() => { throw e; }, 'إضافة مورد', { details: { data } });
     return { success: false, error: parseDbError(e) };
   }
@@ -140,7 +140,7 @@ export function updateSupplier(supplierId, data) {
     return { success: true };
     
   } catch (e) {
-    console.error('Update supplier error:', e);
+    logger.error('Update supplier error:', e);
     withErrorHandler(() => { throw e; }, 'تحديث بيانات المورد', { details: { supplierId, data } });
     return { success: false, error: parseDbError(e) };
   }
@@ -172,7 +172,7 @@ export function deleteSupplier(supplierId) {
     return { success: true };
     
   } catch (e) {
-    console.error('Delete supplier error:', e);
+    logger.error('Delete supplier error:', e);
     withErrorHandler(() => { throw e; }, 'حذف المورد', { details: { supplierId } });
     return { success: false, error: parseDbError(e) };
   }
@@ -221,7 +221,7 @@ export function addSupplierPayment(paymentData) {
     return { success: true, id: paymentId };
     
   } catch (e) {
-    console.error('Add supplier payment error:', e);
+    logger.error('Add supplier payment error:', e);
     withErrorHandler(() => { throw e; }, 'إضافة دفعة للمورد', { details: { supplierId, amount, paymentDate } });
     return { success: false, error: parseDbError(e) };
   }
@@ -262,7 +262,7 @@ export function getSupplierPayments(supplierId) {
     
     return payments;
   } catch (e) {
-    console.error('Get supplier payments error:', e);
+    logger.error('Get supplier payments error:', e);
     return [];
   }
 }
@@ -290,7 +290,7 @@ export function getSupplierBalance(supplierId) {
 
     return balance;
   } catch (e) {
-    console.error('Get supplier balance error:', e);
+    logger.error('Get supplier balance error:', e);
     return 0;
   }
 }
@@ -338,7 +338,7 @@ export function getSupplierBalanceDetails(supplierId) {
       balance: balance
     };
   } catch (e) {
-    console.error('Get supplier balance details error:', e);
+    logger.error('Get supplier balance details error:', e);
     return { total_purchases: 0, total_payments: 0, balance: 0 };
   }
 }

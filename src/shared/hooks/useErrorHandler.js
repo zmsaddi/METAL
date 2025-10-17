@@ -1,4 +1,5 @@
 // src/hooks/useErrorHandler.js
+import logger from '@services/logger';
 import { useState, useCallback, useEffect } from 'react';
 
 /**
@@ -25,7 +26,7 @@ export function useErrorHandler() {
   }, []);
 
   const handleError = useCallback((err, context = {}) => {
-    console.error('Error caught:', err, context);
+    logger.error('Error caught:', err, context);
 
     let errorObj = {
       message: 'حدث خطأ غير متوقع',
@@ -104,7 +105,7 @@ export function showError(error, context = {}) {
       ...(typeof error === 'object' ? error : {})
     });
   } else {
-    console.error('Global error handler not initialized:', error);
+    logger.error('Global error handler not initialized:', error);
   }
 }
 

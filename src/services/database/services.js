@@ -27,7 +27,7 @@ export async function getServiceTypes(activeOnly = false) {
       created_at: row.created_at
     }));
   } catch (e) {
-    console.error('Get service types error:', e);
+    logger.error('Get service types error:', e);
     return [];
   }
 }
@@ -56,7 +56,7 @@ export async function addServiceType(data) {
     return { success: true, id };
 
   } catch (e) {
-    console.error('Add service type error:', e);
+    logger.error('Add service type error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }
@@ -79,7 +79,7 @@ export async function updateServiceType(serviceId, data) {
     return { success: true };
 
   } catch (e) {
-    console.error('Update service type error:', e);
+    logger.error('Update service type error:', e);
     return { success: false, error: parseDbError(e) };
   }
 }

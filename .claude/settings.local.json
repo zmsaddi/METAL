@@ -31,7 +31,20 @@
       "Bash(timeout 15 bash -c 'npm run lint 2>&1 | grep -E \"\"(✖|problems?|warning|error)\"\" | head -5')",
       "Bash(awk:*)",
       "Read(//d//**)",
-      "Bash(do echo \"=== $file.js ===\")"
+      "Bash(do echo \"=== $file.js ===\")",
+      "Bash(timeout 15 bash -c 'npm run lint -- src/features/settings/SettingsTab.jsx 2>&1 | grep -E \"'\"'(unused|defined)'\"'\" | head -40':*)",
+      "Bash(timeout 15 bash:*)",
+      "Bash(xargs:*)",
+      "Bash(timeout 20 bash:*)",
+      "Bash(git stash:*)",
+      "Bash(git restore:*)",
+      "Bash(sort:*)",
+      "Bash(do)",
+      "Bash(if [ -f \"$file\" ])",
+      "Bash(then)",
+      "Bash(if ! grep -q \"import logger from ''@services/logger''\" \"$file\")",
+      "Bash(fi)",
+      "Bash(echo:*)"
     ],
     "deny": [],
     "ask": []

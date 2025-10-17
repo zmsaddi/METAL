@@ -251,7 +251,7 @@ export const translations = {
     weightKgOptional: { ar: 'الوزن (كغ) - اختياري', en: 'Weight (kg) - Optional' },
     pricePerKgRequired: { ar: 'السعر/كيلو *', en: 'Price/kg *' },
     perKg: { ar: 'كغ', en: 'kg' },
-    itemType: { ar: 'نوع العنصر', en: 'Item Type' },
+    itemTypeDialog: { ar: 'نوع العنصر', en: 'Item Type' },
     addNewItem: { ar: 'إضافة عنصر جديد', en: 'Add New Item' },
     dimensions: { ar: 'الأبعاد', en: 'Dimensions' },
     unitPrice: { ar: 'سعر الوحدة', en: 'Unit Price' },
@@ -455,7 +455,7 @@ export const translations = {
     customer: { ar: 'الزبون:', en: 'Customer:' },
     unspecified: { ar: 'غير محدد', en: 'Unspecified' },
     items: { ar: 'الأصناف:', en: 'Items:' },
-    itemType: { ar: 'النوع', en: 'Type' },
+    itemTypeColumn: { ar: 'النوع', en: 'Type' },
     description: { ar: 'الوصف', en: 'Description' },
     quantitySold: { ar: 'الكمية', en: 'Quantity' },
     unitPrice: { ar: 'السعر', en: 'Price' },
@@ -804,7 +804,7 @@ export const translations = {
     notEditedYet: { ar: 'لم يتم التعديل بعد', en: 'Not edited yet' },
 
     // Additional UI text
-    title: { ar: 'إدارة المخزون', en: 'Inventory Management' },
+    inventoryManagementTitle: { ar: 'إدارة المخزون', en: 'Inventory Management' },
     mmUnit: { ar: 'مم', en: 'mm' },
     kgUnit: { ar: 'كغ', en: 'kg' },
     dimensionsMm: { ar: 'الأبعاد (مم)', en: 'Dimensions (mm)' },
@@ -849,7 +849,7 @@ export const translations = {
     notSpecifiedWeight: { ar: 'غير مُحدد', en: 'Not specified' },
     expectedCost: { ar: 'التكلفة المتوقعة:', en: 'Expected cost:' },
     expectedPricePerKg: { ar: 'السعر/كغ المتوقع:', en: 'Expected price/kg:' },
-    addBatch: { ar: 'إضافة الدفعة', en: 'Add Batch' },
+    addBatchDialog: { ar: 'إضافة الدفعة', en: 'Add Batch' },
     availableBatches: { ar: 'الدفعات المتاحة', en: 'Available Batches' },
     deleteSheet: { ar: 'حذف الصفيحة', en: 'Delete Sheet' },
     noBatchesAvailable: { ar: 'لا توجد دفعات متاحة', en: 'No batches available' },
@@ -1393,7 +1393,7 @@ export const translations = {
     customerPayment: { ar: 'دفعة', en: 'Payment' },
     addBatchExistingSheet: { ar: 'إضافة دفعة لصفيحة موجودة', en: 'Add Batch to Existing Sheet' },
     addNewSheetWithBatch: { ar: 'إضافة صفيحة جديدة مع دفعة', en: 'Add New Sheet with Batch' },
-    addBatch: { ar: 'إضافة دفعة', en: 'Add Batch' },
+    addBatchButton: { ar: 'إضافة دفعة', en: 'Add Batch' },
     saleFromInvoice: { ar: 'بيع - فاتورة', en: 'Sale - Invoice' },
 
     // Error messages
