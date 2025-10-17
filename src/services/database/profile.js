@@ -9,6 +9,12 @@ import { withErrorHandler } from './errorHandler.js';
 
 export async function getCompanyProfile() {
   try {
+    // Check if db is ready
+    if (!db || !db.company_profile) {
+      console.warn('Database not ready yet');
+      return null;
+    }
+
     const profile = await db.company_profile.get(1);
 
     if (profile) {
