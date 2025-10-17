@@ -5,7 +5,7 @@ import {
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   IconButton, Alert, Chip, Paper, InputAdornment, Divider, Tooltip,
   Accordion, AccordionSummary, AccordionDetails, Collapse, FormControlLabel, Switch,
-  Radio, RadioGroup, FormLabel, Tabs, Tab, MenuItem
+  Radio, RadioGroup, FormLabel, Tabs, Tab, MenuItem, CircularProgress
 } from '@mui/material';
 
 import AddIcon from '@mui/icons-material/Add';
@@ -198,6 +198,7 @@ export default function InventoryTab() {
   const [remnantErrors, setRemnantErrors] = useState({});
   const [remnantBatchErrors, setRemnantBatchErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   // Print functionality
   const {
@@ -231,23 +232,31 @@ export default function InventoryTab() {
   useEffect(() => {
     refreshAll();
   }, []);
+  const refreshAll = async () => {
+    try {
+      setInitialLoading(true);
+      pruneEmptyBatches();
+      const all = getAllSheets();
+      const fullSheets = all.filter(s => !s.is_remnant);
+      const remnantSheets = all.filter(s => s.is_remnant);
+      setSheets(fullSheets);
+      setRemnants(remnantSheets);
+      setSuppliers(getSuppliers());
 
-  const refreshAll = () => {
-    try { pruneEmptyBatches(); } catch {}
-    const all = getAllSheets();
-    const fullSheets = all.filter(s => !s.is_remnant);
-    const remnantSheets = all.filter(s => s.is_remnant);
-    setSheets(fullSheets);
-    setRemnants(remnantSheets);
-    setSuppliers(getSuppliers());
+      const types = await getMetalTypes(false);
+      setMetalTypes(Array.isArray(types) ? types : []);
 
-    const types = getMetalTypes(false);
-    setMetalTypes(types);
+      const currInfo = await getBaseCurrencyInfo();
+      setBaseCurrencyInfo(currInfo);
 
-    const currInfo = getBaseCurrencyInfo();
-    setBaseCurrencyInfo(currInfo);
-
-    setPaymentMethods(getPaymentMethodsForUI(true));
+      const methods = await getPaymentMethodsForUI(true);
+      setPaymentMethods(Array.isArray(methods) ? methods : []);
+    } catch (error) {
+      console.error("[InventoryTab] Error loading data:", error);
+      setError("فشل في تحميل البيانات");
+    } finally {
+      setInitialLoading(false);
+    }
   };
 
   // Load grades and finishes when metal type changes
@@ -1066,6 +1075,14 @@ export default function InventoryTab() {
   };
 
   // ──────────────────────────────────────────────────────────────
+  if (initialLoading) {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="60vh">
+        <CircularProgress size={60} />
+      </Box>
+    );
+  }
+
   return (
     <Box>
       <Box sx={{ mb: 3 }}>

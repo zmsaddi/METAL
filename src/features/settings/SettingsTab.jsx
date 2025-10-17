@@ -5,7 +5,7 @@ import {
   Alert, Divider, InputAdornment, Switch, FormControlLabel,
   Avatar, IconButton, Tooltip,
   Table, TableHead, TableBody, TableRow, TableCell, TableContainer, Paper,
-  Tabs, Tab, Chip, MenuItem
+  Tabs, Tab, Chip, CircularProgress, MenuItem
 } from '@mui/material';
 
 import SaveIcon from '@mui/icons-material/Save';
@@ -1034,6 +1034,7 @@ export default function SettingsTab() {
   const [error, setError] = useState('');
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   // Services
   const [services, setServices] = useState([]);
@@ -1145,76 +1146,86 @@ export default function SettingsTab() {
     loadData();
   }, []);
 
-  const loadData = () => {
-    const data = getCompanyProfile();
-    if (data) {
-      setProfile({
-        company_name: data.company_name || '',
-        company_name_en: data.company_name_en || '',
-        address: data.address || '',
-        phone1: data.phone1 || '',
-        phone2: data.phone2 || '',
-        email: data.email || '',
-        tax_number: data.tax_number || '',
-        base_currency: data.base_currency || 'USD',
-        default_payment_method: data.default_payment_method || 'Cash',
-        logo_base64: data.logo_base64 || '',
-        vat_rate: Number(data.vat_rate) || 0,
-        vat_enabled: data.vat_enabled !== 0,
-      });
+  const loadData = async () => {
+    try {
+      setInitialLoading(true);
+      const data = await getCompanyProfile();
+      if (data) {
+        setProfile({
+          company_name: data.company_name || '',
+          company_name_en: data.company_name_en || '',
+          address: data.address || '',
+          phone1: data.phone1 || '',
+          phone2: data.phone2 || '',
+          email: data.email || '',
+          tax_number: data.tax_number || '',
+          base_currency: data.base_currency || 'USD',
+          default_payment_method: data.default_payment_method || 'Cash',
+          logo_base64: data.logo_base64 || '',
+          vat_rate: Number(data.vat_rate) || 0,
+          vat_enabled: data.vat_enabled !== 0,
+        });
+      }
+      await loadServices();
+      await loadMaterials();
+      await loadCurrencies();
+      await loadPaymentMethods();
+      await loadUsers();
+    } catch (error) {
+      console.error('[SettingsTab] Error loading data:', error);
+      setError('فشل في تحميل البيانات');
+    } finally {
+      setInitialLoading(false);
     }
-    loadServices();
-    loadMaterials();
-    loadCurrencies();
-    loadPaymentMethods();
-    loadUsers();
   };
 
-  const loadUsers = () => {
+  const loadUsers = async () => {
     try {
-      const list = getAllUsers();
-      setUsers(list);
+      const list = await getAllUsers();
+      setUsers(Array.isArray(list) ? list : []);
     } catch (e) {
       setUserError('تعذّر تحميل المستخدمين');
     }
   };
 
-  const loadServices = () => {
+  const loadServices = async () => {
     try {
-      const list = getServiceTypes(false);
-      setServices(list);
+      const list = await getServiceTypes(false);
+      setServices(Array.isArray(list) ? list : []);
     } catch (e) {
       setSvcError('تعذّر تحميل الخدمات');
     }
   };
 
-  const loadMaterials = () => {
+  const loadMaterials = async () => {
     try {
-      const metalTypes = getMetalTypes(false);
-      const materialsWithDetails = metalTypes.map(metal => ({
-        ...metal,
-        grades: getGrades(metal.id, false),
-        finishes: getFinishes(metal.id, false)
-      }));
-      setMaterials(materialsWithDetails);
+      const metalTypes = await getMetalTypes(false);
+      const materialsWithDetails = await Promise.all(
+        metalTypes.map(async (metal) => ({
+          ...metal,
+          grades: await getGrades(metal.id, false),
+          finishes: await getFinishes(metal.id, false)
+        }))
+      );
+      setMaterials(Array.isArray(materialsWithDetails) ? materialsWithDetails : []);
     } catch (e) {
       setMatError('تعذّر تحميل المواد');
     }
   };
 
-  const loadCurrencies = () => {
+  const loadCurrencies = async () => {
     try {
-      const list = getCurrencies(false);
-      setCurrencies(list);
+      const list = await getCurrencies(false);
+      setCurrencies(Array.isArray(list) ? list : []);
     } catch (e) {
       setCurrError('تعذّر تحميل العملات');
     }
   };
 
-  const loadPaymentMethods = () => {
+  const loadPaymentMethods = async () => {
     try {
-      const list = getPaymentMethodsForUI(false);
-      setPaymentMethods(list);
+      const list = await getPaymentMethodsForUI(false);
+      setPaymentMethods(Array.isArray(list) ? list : []);
     } catch (e) {
       setPmError('تعذّر تحميل طرق الدفع');
     }
@@ -1676,6 +1687,15 @@ export default function SettingsTab() {
       setUserErrors({ ...userErrors, [name]: null });
     }
   };
+
+
+  if (initialLoading) {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="60vh">
+        <CircularProgress size={60} />
+      </Box>
+    );
+  }
 
   return (
     <Box>
