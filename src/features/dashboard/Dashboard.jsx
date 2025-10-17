@@ -20,6 +20,7 @@ import paymentsRepository from '@data/repositories/PaymentsRepository';
 import expensesRepository from '@data/repositories/ExpensesRepository';
 import { useUIStore } from '@state/hooks/useStores';
 import logger from '@services/logger';
+import ExchangeRateCard from './components/ExchangeRateCard';
 
 const fmt = (n) => Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
@@ -220,7 +221,7 @@ export default function DashboardTab() {
     <Box>
       {/* Header with Date and Time */}
       <Box sx={{ mb: 4 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3 }}>
           <Box>
             <Typography variant="h4" fontWeight={700} gutterBottom>
               لوحة التحكم
@@ -256,6 +257,13 @@ export default function DashboardTab() {
             </CardContent>
           </Card>
         </Box>
+
+        {/* Exchange Rate Card - Under Time Card */}
+        <Grid container spacing={3}>
+          <Grid item xs={12} md={6} lg={4}>
+            <ExchangeRateCard />
+          </Grid>
+        </Grid>
       </Box>
 
       {/* Statistics Cards */}

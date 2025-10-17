@@ -131,6 +131,22 @@ db.version(4).stores({
     });
   }
 
+  // Add SYP as default secondary currency if not exists
+  const sypExists = currencies.some(c => c.code === 'SYP');
+  if (!sypExists) {
+    await tx.table('currencies').add({
+      code: 'SYP',
+      name_ar: 'ليرة سورية',
+      name_en: 'Syrian Pound',
+      symbol: 'ل.س',
+      exchange_rate: 0.55, // Example rate: 1 SYP = 0.55 IQD (1 IQD = ~1.82 SYP)
+      is_primary: 0,
+      is_active: 1,
+      created_at: new Date().toISOString(),
+      created_by: 'system'
+    });
+  }
+
   // Add USD as secondary currency if not exists
   const usdExists = currencies.some(c => c.code === 'USD');
   if (!usdExists) {
@@ -141,7 +157,7 @@ db.version(4).stores({
       symbol: '$',
       exchange_rate: 1450, // Example rate: 1 USD = 1450 IQD
       is_primary: 0,
-      is_active: 1,
+      is_active: 0, // Inactive by default, user can activate
       created_at: new Date().toISOString(),
       created_by: 'system'
     });
