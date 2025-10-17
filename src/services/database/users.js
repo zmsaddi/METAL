@@ -1,6 +1,7 @@
 // src/services/database/users.js
 import { db } from '@data/db';
 import bcrypt from 'bcryptjs';
+import logger from '@services/logger';
 import {
   validatePassword,
   generateSecurePassword,

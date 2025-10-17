@@ -1,5 +1,6 @@
 // src/utils/database/errorHandler.js
 // Global error handler for database operations
+import logger from '@services/logger';
 import { showError } from '@shared/hooks/useErrorHandler.js';
 import { parseDbError } from './validators.js';
 

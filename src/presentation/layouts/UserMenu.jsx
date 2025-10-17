@@ -1,10 +1,10 @@
 /**
-import logger from '@services/logger';
  * UserMenu Component
  * User profile menu with account options
  */
 
 import { useState } from 'react';
+import logger from '@services/logger';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@state/hooks/useStores';
 import {

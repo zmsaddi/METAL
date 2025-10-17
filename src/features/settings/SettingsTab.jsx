@@ -24,6 +24,7 @@ import UnifiedFormDialog from '@shared/components/common/forms/UnifiedFormDialog
 import UnifiedConfirmDialog from '@shared/components/common/dialogs/UnifiedConfirmDialog';
 import { confirmationMessages } from '@shared/theme/designSystem';
 
+import logger from '@services/logger';
 import {
   getCompanyProfile,
   updateCompanyProfile,

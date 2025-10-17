@@ -23,6 +23,7 @@ import { confirmationMessages } from '@shared/theme/designSystem';
 
 import { usePrint } from '@shared/hooks/usePrint';
 import { generateInvoicePDF } from '@services/pdf/templates/invoicePDF';
+import logger from '@services/logger';
 
 import {
   getAllSales, getSaleById, processSale, generateInvoiceNumber, deleteSale,
