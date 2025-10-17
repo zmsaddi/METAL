@@ -1014,16 +1014,16 @@ export default function InventoryTab() {
     try {
       // TODO: Implement deleteBatch
       // const result = deleteBatch(selectedBatch.id);
-      if (result.success) {
-        setSuccess('تم حذف الدفعة بنجاح');
-        setTimeout(() => setSuccess(''), 3000);
-        setOpenBatchViewDialog(false);
-        const list = getBatchesBySheetId(selectedSheet.id);
-        setBatches(list);
-        refreshAll();
-      } else {
-        setError('فشل حذف الدفعة: ' + result.error);
-      }
+      //       if (result.success) {
+      //         setSuccess('تم حذف الدفعة بنجاح');
+      //         setTimeout(() => setSuccess(''), 3000);
+      //         setOpenBatchViewDialog(false);
+      //         const list = getBatchesBySheetId(selectedSheet.id);
+      //         setBatches(list);
+      //         refreshAll();
+      //       } else {
+      //         setError('فشل حذف الدفعة: ' + result.error);
+      //       }
     } catch (err) {
       setError('حدث خطأ: ' + err.message);
     } finally {
@@ -1043,7 +1043,8 @@ export default function InventoryTab() {
 
     setLoading(true);
     try {
-      const result = deleteSheet(selectedSheet.id);
+      // TODO: Implement deleteSheet
+      // const result = deleteSheet(selectedSheet.id);
       if (result.success) {
         setSuccess('تم حذف الصفيحة بنجاح');
         setTimeout(() => setSuccess(''), 3000);
