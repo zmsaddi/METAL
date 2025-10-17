@@ -639,30 +639,34 @@ export function createFieldValidator(fieldName, validationRules) {
     // Type checks
     if (value && validationRules.type) {
       switch (validationRules.type) {
-        case 'number':
+        case 'number': {
           const numVal = validateNumber(value, validationRules);
           if (numVal === null) {
             errors.push(`${fieldName} يجب أن يكون رقم صالح`);
           }
           break;
-        case 'email':
+        }
+        case 'email': {
           const emailResult = validateEmail(value);
           if (!emailResult.valid) {
             errors.push(emailResult.error);
           }
           break;
-        case 'phone':
+        }
+        case 'phone': {
           const phoneResult = validatePhone(value);
           if (!phoneResult.valid) {
             errors.push(phoneResult.error);
           }
           break;
-        case 'date':
+        }
+        case 'date': {
           const dateResult = validateDate(value);
           if (!dateResult.valid) {
             errors.push(dateResult.error);
           }
           break;
+        }
       }
     }
 

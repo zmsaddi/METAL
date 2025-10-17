@@ -36,7 +36,7 @@ export function validateSaleData(saleData) {
     minLength: 1,
     maxLength: 50,
     allowNull: false,
-    pattern: /^[A-Z0-9\-\/]+$/i
+    pattern: /^[A-Z0-9\-/]+$/i
   });
   if (!invoiceResult.valid) {
     errors.invoice_number = invoiceResult.error;

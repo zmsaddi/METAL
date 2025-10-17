@@ -391,7 +391,7 @@ export function escapeHtml(text) {
     '/': '&#x2F;',
   };
 
-  return String(text).replace(/[&<>"'\/]/g, (s) => map[s]);
+  return String(text).replace(/[&<>"'/]/g, (s) => map[s]);
 }
 
 export default {
