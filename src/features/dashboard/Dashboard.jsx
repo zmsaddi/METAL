@@ -1,6 +1,5 @@
-// src/features/dashboard/Dashboard.jsx
 import { useState, useEffect } from 'react';
-import { Box, Typography, Card, CardContent, Grid, IconButton } from '@mui/material';
+import { Box, Typography, Card, CardContent, Grid, IconButton, CircularProgress } from '@mui/material';
 import {
   Add as AddIcon,
   Inventory2 as InventoryIcon,
@@ -10,11 +9,36 @@ import {
   Person as PersonIcon,
   LocalShipping as SupplierIcon,
   AccessTime as TimeIcon,
-  CalendarToday as CalendarIcon
+  CalendarToday as CalendarIcon,
+  TrendingUp as TrendingUpIcon,
+  MoneyOff as MoneyOffIcon,
 } from '@mui/icons-material';
 
+import customersRepository from '@data/repositories/CustomersRepository';
+import suppliersRepository from '@data/repositories/SuppliersRepository';
+import batchesRepository from '@data/repositories/BatchesRepository';
+import invoicesRepository from '@data/repositories/InvoicesRepository';
+import paymentsRepository from '@data/repositories/PaymentsRepository';
+import expensesRepository from '@data/repositories/ExpensesRepository';
+import { useUIStore } from '@state/hooks/useStores';
+import logger from '@services/logger';
+
+const fmt = (n) => Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
 export default function DashboardTab() {
+  const { showError } = useUIStore();
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+    customers: 0,
+    suppliers: 0,
+    batches: 0,
+    invoices: 0,
+    todayPayments: 0,
+    todayExpenses: 0,
+    customersBalance: 0,
+    suppliersBalance: 0,
+  });
 
   // Update time every second
   useEffect(() => {
@@ -25,12 +49,85 @@ export default function DashboardTab() {
     return () => clearInterval(timer);
   }, []);
 
+  // Load statistics
+  useEffect(() => {
+    loadStats();
+  }, []);
+
+  const loadStats = async () => {
+    try {
+      setLoading(true);
+      logger.info('[Dashboard] Loading statistics');
+
+      const today = new Date().toISOString().split('T')[0];
+
+      const [
+        customers,
+        suppliers,
+        batches,
+        invoices,
+        customerPayments,
+        supplierPayments,
+        expenses,
+      ] = await Promise.all([
+        customersRepository.findAll(),
+        suppliersRepository.findAll(),
+        batchesRepository.findAll(),
+        invoicesRepository.findAll(),
+        paymentsRepository.findAllCustomerPayments(),
+        paymentsRepository.findAllSupplierPayments(),
+        expensesRepository.findAll(),
+      ]);
+
+      const todayCustomerPayments = customerPayments.filter((p) => p.payment_date === today);
+      const todaySupplierPayments = supplierPayments.filter((p) => p.payment_date === today);
+      const todayExpenses = expenses.filter((e) => e.expense_date === today);
+
+      const customersBalance = customers.reduce((sum, c) => sum + (c.balance || 0), 0);
+      const suppliersBalance = suppliers.reduce((sum, s) => sum + (s.balance || 0), 0);
+
+      const todayPaymentsTotal =
+        todayCustomerPayments.reduce((sum, p) => sum + Math.abs(p.amount || 0), 0) +
+        todaySupplierPayments.reduce((sum, p) => sum + Math.abs(p.amount || 0), 0);
+
+      const todayExpensesTotal = todayExpenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+
+      setStats({
+        customers: customers.length,
+        suppliers: suppliers.length,
+        batches: batches.length,
+        invoices: invoices.length,
+        todayPayments: todayPaymentsTotal,
+        todayExpenses: todayExpensesTotal,
+        customersBalance,
+        suppliersBalance,
+      });
+
+      logger.info('[Dashboard] Statistics loaded', stats);
+    } catch (error) {
+      logger.error('[Dashboard] Error loading statistics', error);
+      showError('فشل في تحميل الإحصائيات');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Format date in Arabic
   const formatDate = (date) => {
     const days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
     const months = [
-      'يناير', 'فبراير', 'مارس', 'إبريل', 'مايو', 'يونيو',
-      'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+      'يناير',
+      'فبراير',
+      'مارس',
+      'إبريل',
+      'مايو',
+      'يونيو',
+      'يوليو',
+      'أغسطس',
+      'سبتمبر',
+      'أكتوبر',
+      'نوفمبر',
+      'ديسمبر',
     ];
 
     const dayName = days[date.getDay()];
@@ -58,34 +155,13 @@ export default function DashboardTab() {
       color: '#1976d2',
       bgColor: '#e3f2fd',
       action: () => {
-        // Navigate to inventory tab first
         const navEvent = new CustomEvent('navigateToTab', { detail: { tab: 4 } });
         window.dispatchEvent(navEvent);
-
-        // Then trigger dialog after tab is mounted (300ms delay)
         setTimeout(() => {
           const event = new CustomEvent('openAddBatch');
           window.dispatchEvent(event);
         }, 300);
-      }
-    },
-    {
-      title: 'إضافة بقايا',
-      description: 'تسجيل بقايا من القص',
-      icon: <LeftoverIcon sx={{ fontSize: 40 }} />,
-      color: '#ed6c02',
-      bgColor: '#fff3e0',
-      action: () => {
-        // Navigate to inventory tab first
-        const navEvent = new CustomEvent('navigateToTab', { detail: { tab: 4 } });
-        window.dispatchEvent(navEvent);
-
-        // Then trigger dialog after tab is mounted (300ms delay)
-        setTimeout(() => {
-          const event = new CustomEvent('openAddRemnant');
-          window.dispatchEvent(event);
-        }, 300);
-      }
+      },
     },
     {
       title: 'إنشاء فاتورة',
@@ -94,16 +170,13 @@ export default function DashboardTab() {
       color: '#2e7d32',
       bgColor: '#e8f5e9',
       action: () => {
-        // Navigate to sales tab first
         const navEvent = new CustomEvent('navigateToTab', { detail: { tab: 1 } });
         window.dispatchEvent(navEvent);
-
-        // Then trigger dialog after tab is mounted (300ms delay)
         setTimeout(() => {
           const event = new CustomEvent('openCreateInvoice');
           window.dispatchEvent(event);
         }, 300);
-      }
+      },
     },
     {
       title: 'دفعة عميل',
@@ -112,16 +185,13 @@ export default function DashboardTab() {
       color: '#9c27b0',
       bgColor: '#f3e5f5',
       action: () => {
-        // Navigate to payments tab first
-        const navEvent = new CustomEvent('navigateToTab', { detail: { tab: 6 } });
+        const navEvent = new CustomEvent('navigateToTab', { detail: { tab: 7 } });
         window.dispatchEvent(navEvent);
-
-        // Then trigger dialog after tab is mounted (300ms delay)
         setTimeout(() => {
           const event = new CustomEvent('openAddPayment', { detail: { type: 'customer' } });
           window.dispatchEvent(event);
         }, 300);
-      }
+      },
     },
     {
       title: 'دفعة مورد',
@@ -130,30 +200,23 @@ export default function DashboardTab() {
       color: '#d32f2f',
       bgColor: '#ffebee',
       action: () => {
-        // Navigate to payments tab first
-        const navEvent = new CustomEvent('navigateToTab', { detail: { tab: 6 } });
+        const navEvent = new CustomEvent('navigateToTab', { detail: { tab: 7 } });
         window.dispatchEvent(navEvent);
-
-        // Then trigger dialog after tab is mounted (300ms delay)
         setTimeout(() => {
           const event = new CustomEvent('openAddPayment', { detail: { type: 'supplier' } });
           window.dispatchEvent(event);
         }, 300);
-      }
+      },
     },
-    {
-      title: 'الدفعات',
-      description: 'إدارة جميع الدفعات',
-      icon: <PaymentIcon sx={{ fontSize: 40 }} />,
-      color: '#0288d1',
-      bgColor: '#e1f5fe',
-      action: () => {
-        // Navigate to payments tab
-        const event = new CustomEvent('navigateToTab', { detail: { tab: 6 } });
-        window.dispatchEvent(event);
-      }
-    }
   ];
+
+  if (loading) {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="60vh">
+        <CircularProgress size={60} />
+      </Box>
+    );
+  }
 
   return (
     <Box>
@@ -176,7 +239,7 @@ export default function DashboardTab() {
               borderRadius: 3,
               background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
               color: 'white',
-              boxShadow: '0 4px 12px rgba(102, 126, 234, 0.3)'
+              boxShadow: '0 4px 12px rgba(102, 126, 234, 0.3)',
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
@@ -197,6 +260,141 @@ export default function DashboardTab() {
         </Box>
       </Box>
 
+      {/* Statistics Cards */}
+      <Box sx={{ mb: 4 }}>
+        <Typography variant="h5" fontWeight={700} gutterBottom sx={{ mb: 3 }}>
+          الإحصائيات
+        </Typography>
+
+        <Grid container spacing={3}>
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={{ borderRadius: 3, bgcolor: 'primary.main', color: 'white' }}>
+              <CardContent>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                      العملاء
+                    </Typography>
+                    <Typography variant="h4" fontWeight={700}>
+                      {stats.customers}
+                    </Typography>
+                  </Box>
+                  <PersonIcon sx={{ fontSize: 48, opacity: 0.7 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={{ borderRadius: 3, bgcolor: 'error.main', color: 'white' }}>
+              <CardContent>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                      الموردين
+                    </Typography>
+                    <Typography variant="h4" fontWeight={700}>
+                      {stats.suppliers}
+                    </Typography>
+                  </Box>
+                  <SupplierIcon sx={{ fontSize: 48, opacity: 0.7 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={{ borderRadius: 3, bgcolor: 'info.main', color: 'white' }}>
+              <CardContent>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                      دفعات المخزون
+                    </Typography>
+                    <Typography variant="h4" fontWeight={700}>
+                      {stats.batches}
+                    </Typography>
+                  </Box>
+                  <InventoryIcon sx={{ fontSize: 48, opacity: 0.7 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={{ borderRadius: 3, bgcolor: 'success.main', color: 'white' }}>
+              <CardContent>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                      الفواتير
+                    </Typography>
+                    <Typography variant="h4" fontWeight={700}>
+                      {stats.invoices}
+                    </Typography>
+                  </Box>
+                  <InvoiceIcon sx={{ fontSize: 48, opacity: 0.7 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={4}>
+            <Card sx={{ borderRadius: 3, background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+              <CardContent>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                      دفعات اليوم
+                    </Typography>
+                    <Typography variant="h5" fontWeight={700}>
+                      {fmt(stats.todayPayments)} د.ع
+                    </Typography>
+                  </Box>
+                  <TrendingUpIcon sx={{ fontSize: 48, opacity: 0.7 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={4}>
+            <Card sx={{ borderRadius: 3, background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)', color: 'white' }}>
+              <CardContent>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                      مصروفات اليوم
+                    </Typography>
+                    <Typography variant="h5" fontWeight={700}>
+                      {fmt(stats.todayExpenses)} د.ع
+                    </Typography>
+                  </Box>
+                  <MoneyOffIcon sx={{ fontSize: 48, opacity: 0.7 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={4}>
+            <Card sx={{ borderRadius: 3, background: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)', color: 'white' }}>
+              <CardContent>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                      صافي الأرصدة
+                    </Typography>
+                    <Typography variant="h5" fontWeight={700}>
+                      {fmt(stats.customersBalance - stats.suppliersBalance)} د.ع
+                    </Typography>
+                  </Box>
+                  <PaymentIcon sx={{ fontSize: 48, opacity: 0.7 }} />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+      </Box>
+
       {/* Quick Action Shortcuts */}
       <Box sx={{ mb: 3 }}>
         <Typography variant="h5" fontWeight={700} gutterBottom sx={{ mb: 3 }}>
@@ -205,7 +403,7 @@ export default function DashboardTab() {
 
         <Grid container spacing={3}>
           {shortcuts.map((shortcut, index) => (
-            <Grid item xs={12} sm={6} md={4} key={index}>
+            <Grid item xs={12} sm={6} md={3} key={index}>
               <Card
                 sx={{
                   height: '100%',
@@ -217,53 +415,36 @@ export default function DashboardTab() {
                   '&:hover': {
                     transform: 'translateY(-4px)',
                     boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-                    borderColor: shortcut.color
-                  }
+                    borderColor: shortcut.color,
+                  },
                 }}
                 onClick={shortcut.action}
               >
                 <CardContent sx={{ p: 3 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2 }}>
-                    <Box sx={{ flex: 1 }}>
-                      <Typography variant="h6" fontWeight={700} gutterBottom>
-                        {shortcut.title}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">
-                        {shortcut.description}
-                      </Typography>
-                    </Box>
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      textAlign: 'center',
+                    }}
+                  >
                     <Box
                       sx={{
                         backgroundColor: shortcut.bgColor,
                         color: shortcut.color,
                         borderRadius: 2,
-                        p: 1.5,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        ml: 2
+                        p: 2,
+                        mb: 2,
                       }}
                     >
                       {shortcut.icon}
                     </Box>
-                  </Box>
-
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
-                    <IconButton
-                      size="small"
-                      sx={{
-                        backgroundColor: shortcut.color,
-                        color: 'white',
-                        '&:hover': {
-                          backgroundColor: shortcut.color,
-                          opacity: 0.9
-                        }
-                      }}
-                    >
-                      <AddIcon fontSize="small" />
-                    </IconButton>
-                    <Typography variant="body2" fontWeight={600} color={shortcut.color}>
-                      اضغط للإضافة
+                    <Typography variant="h6" fontWeight={700} gutterBottom>
+                      {shortcut.title}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" fontSize="0.9375rem">
+                      {shortcut.description}
                     </Typography>
                   </Box>
                 </CardContent>
@@ -280,7 +461,7 @@ export default function DashboardTab() {
           borderRadius: 3,
           background: 'linear-gradient(135deg, #667eea15 0%, #764ba215 100%)',
           border: '2px solid',
-          borderColor: 'primary.main'
+          borderColor: 'primary.main',
         }}
       >
         <CardContent sx={{ p: 3, textAlign: 'center' }}>
