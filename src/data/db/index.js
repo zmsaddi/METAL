@@ -205,14 +205,16 @@ export const initializeDatabase = async () => {
       { name_ar: 'أخرى', name_en: 'Other', is_active: true },
     ]);
 
-    // Add default admin user (password should be hashed in production)
-    const encryptedPassword = await encrypt('admin');
+    // Add default admin user with empty password (for initial setup)
     await db.users.add({
       username: 'admin',
-      password: encryptedPassword,
+      password_hash: '', // Empty password for initial setup
+      display_name: 'المدير',
       email: 'admin@metalsheets.com',
       role: 'admin',
+      is_active: 1, // ACTIVE
       created_at: new Date().toISOString(),
+      created_by: 'system',
     });
 
     console.log('Database initialized successfully');
