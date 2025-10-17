@@ -29,7 +29,9 @@
       "Bash(git commit:*)",
       "Bash(dir:*)",
       "Bash(timeout 15 bash -c 'npm run lint 2>&1 | grep -E \"\"(✖|problems?|warning|error)\"\" | head -5')",
-      "Bash(awk:*)"
+      "Bash(awk:*)",
+      "Read(//d//**)",
+      "Bash(do echo \"=== $file.js ===\")"
     ],
     "deny": [],
     "ask": []
