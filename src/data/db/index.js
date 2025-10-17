@@ -43,7 +43,8 @@ db.version(1).stores({
   invoice_items: '++id, invoice_id, item_type, item_id, quantity, weight, unit_price, total_price',
 
   // Expenses
-  expenses: '++id, category, amount, description, expense_date, created_at',
+  expenses: '++id, category_id, amount, description, expense_date, created_at',
+  expense_categories: '++id, name_ar, name_en, is_active',
 
   // Payments
   payments: '++id, customer_id, supplier_id, payment_type, amount, payment_date, payment_method, reference, notes, created_at',
@@ -71,6 +72,30 @@ db.version(2).stores({
   invoices: '++id, customer_id, invoice_date, status, [customer_id+status], [invoice_date+status]',
   payments: '++id, customer_id, supplier_id, payment_date, payment_type, [customer_id+payment_date]',
   expenses: '++id, category, expense_date, [category+expense_date]',
+});
+
+// Version 3: Add expense_categories table
+db.version(3).stores({
+  customers: '++id, name, phone, email, created_at, [name+phone]',
+  suppliers: '++id, name, phone, email, created_at, [name+phone]',
+  batches: '++id, metal_type_id, supplier_id, purchase_date, [metal_type_id+grade_id]',
+  sheets: '++id, batch_id, status, [batch_id+status]',
+  remnants: '++id, batch_id, sheet_id, status, created_at, [batch_id+status]',
+  invoices: '++id, customer_id, invoice_date, status, [customer_id+status], [invoice_date+status]',
+  payments: '++id, customer_id, supplier_id, payment_date, payment_type, [customer_id+payment_date]',
+  expenses: '++id, category_id, expense_date, [category_id+expense_date]',
+  expense_categories: '++id, name_ar, is_active',
+}).upgrade(async tx => {
+  // Add default expense categories on upgrade
+  await tx.table('expense_categories').bulkAdd([
+    { name_ar: 'رواتب', name_en: 'Salaries', is_active: true },
+    { name_ar: 'إيجار', name_en: 'Rent', is_active: true },
+    { name_ar: 'كهرباء', name_en: 'Electricity', is_active: true },
+    { name_ar: 'ماء', name_en: 'Water', is_active: true },
+    { name_ar: 'صيانة', name_en: 'Maintenance', is_active: true },
+    { name_ar: 'نقل', name_en: 'Transportation', is_active: true },
+    { name_ar: 'أخرى', name_en: 'Other', is_active: true },
+  ]);
 });
 
 // Encryption key (should be env variable in production)
@@ -168,6 +193,17 @@ export const initializeDatabase = async () => {
       symbol: 'IQD',
       rate: 1,
     });
+
+    // Add default expense categories
+    await db.expense_categories.bulkAdd([
+      { name_ar: 'رواتب', name_en: 'Salaries', is_active: true },
+      { name_ar: 'إيجار', name_en: 'Rent', is_active: true },
+      { name_ar: 'كهرباء', name_en: 'Electricity', is_active: true },
+      { name_ar: 'ماء', name_en: 'Water', is_active: true },
+      { name_ar: 'صيانة', name_en: 'Maintenance', is_active: true },
+      { name_ar: 'نقل', name_en: 'Transportation', is_active: true },
+      { name_ar: 'أخرى', name_en: 'Other', is_active: true },
+    ]);
 
     // Add default admin user (password should be hashed in production)
     const encryptedPassword = await encrypt('admin');
