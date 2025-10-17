@@ -2,7 +2,6 @@
 // Global error handler for database operations
 import logger from '@services/logger';
 import { showError } from '@shared/hooks/useErrorHandler.js';
-import { parseDbError } from './validators.js';
 
 /**
  * Wraps a database operation with global error handling
@@ -25,7 +24,6 @@ export function withErrorHandler(operation, context = 'Database Operation', opti
     // Parse specific database errors
     if (errorMessage.includes('UNIQUE constraint failed')) {
       const match = errorMessage.match(/UNIQUE constraint failed: (\w+)\.(\w+)/);
-      const tableName = match?.[1] || 'unknown';
       const columnName = match?.[2] || 'unknown';
 
       // User-friendly messages for common constraints
