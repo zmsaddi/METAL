@@ -23,7 +23,6 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 
 // Import unified components
-import ResponsiveTable from '@shared/components/common/ResponsiveTable';
 import WeightPriceEntry from '@shared/components/common/WeightPriceEntry';
 import UnifiedFormField from '@shared/components/common/forms/UnifiedFormField';
 import UnifiedFormDialog from '@shared/components/common/forms/UnifiedFormDialog';
@@ -53,7 +52,7 @@ import {
   addSupplierPayment
 } from '@services/database';
 
-import { safeText, safeNotes } from '@shared/utils/displayHelpers';
+import { safeNotes } from '@shared/utils/displayHelpers';
 
 const fmt = (n) => Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 

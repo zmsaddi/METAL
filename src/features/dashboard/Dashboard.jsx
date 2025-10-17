@@ -1,9 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Box, Typography, Card, CardContent, Grid, IconButton, CircularProgress } from '@mui/material';
 import {
-  Add as AddIcon,
   Inventory2 as InventoryIcon,
-  ContentCut as LeftoverIcon,
   Payment as PaymentIcon,
   Receipt as InvoiceIcon,
   Person as PersonIcon,

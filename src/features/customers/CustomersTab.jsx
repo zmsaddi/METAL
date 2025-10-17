@@ -42,7 +42,6 @@ import customersRepository from '@data/repositories/CustomersRepository';
 import paymentsRepository from '@data/repositories/PaymentsRepository';
 import { useUIStore } from '@state/hooks/useStores';
 import logger from '@services/logger';
-import errorHandler from '@services/errorHandler';
 
 const fmt = (value) =>
   Number(value ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
