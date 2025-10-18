@@ -68,7 +68,15 @@
       "Bash(npm ls --depth=0)",
       "Bash(npm outdated)",
       "Bash(git add -A)",
-      "Bash(git commit -m \"chore: backup current state before radical cleanup\")"
+      "Bash(git commit -m \"chore: backup current state before radical cleanup\")",
+      "Bash(npm cache clean --force)",
+      "Bash(tee reports/npm-audit-after-install.log)",
+      "Bash(tee reports/build-after-install.log)",
+      "Bash(tee reports/lint-after-install.log)",
+      "Bash(npm run test)",
+      "Bash(npm ls --depth=0 --json)",
+      "Bash(npm outdated --json)",
+      "Bash(npm audit fix)"
     ],
     "deny": [],
     "ask": []

@@ -2,7 +2,7 @@
   "name": "metal-sheets-management",
   "private": true,
   "version": "1.0.0",
-  "main": "main.js",
+  "main": "electron-app/main.cjs",
   "description": "نظام إدارة الصفائح المعدنية",
   "author": "Metal Sheets Co.",
   "scripts": {
@@ -62,7 +62,7 @@
     "@testing-library/user-event": "^14.6.1",
     "@vitejs/plugin-react": "^4.7.0",
     "concurrently": "^8.2.2",
-    "electron": "^19.1.9",
+    "electron": "^28.3.3",
     "eslint": "^9.37.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react": "^7.37.5",
@@ -84,7 +84,7 @@
     },
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "electron-app/**/*"
     ],
     "win": {
       "target": "nsis",
