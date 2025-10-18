@@ -55,7 +55,8 @@ import {
 
 import { getCurrentUser } from '@services/auth/sessionService';
 import { safeText, safeNotes, safeCompanyName } from '@shared/utils/displayHelpers';
-import DatabaseResetSection from './components/DatabaseResetSection';
+// TEMPORARILY DISABLED - DatabaseResetSection needs to be migrated to Dexie
+// import DatabaseResetSection from './components/DatabaseResetSection';
 
 /* ---------------- Service Row ---------------- */
 function ServiceRow({ service, onUpdated }) {
@@ -741,10 +742,16 @@ function CurrencyRow({ currency, onUpdated }) {
   }, [currency.id]);
 
   const handleToggleActive = async (checked) => {
-    setRow((r) => ({ ...r, is_active: checked }));
     setSaving(true);
     try {
-      await updateCurrency(currency.id, { ...row, is_active: checked });
+      await updateCurrency(currency.id, {
+        name_ar: row.name_ar.trim(),
+        name_en: row.name_en?.trim() || null,
+        symbol: row.symbol.trim(),
+        exchange_rate: parseFloat(row.exchange_rate),
+        is_active: checked ? 1 : 0,
+      });
+      setRow((r) => ({ ...r, is_active: checked }));
       onUpdated?.();
     } finally {
       setSaving(false);
@@ -2153,7 +2160,12 @@ export default function SettingsTab() {
             {/* Database Management Tab */}
             {tabValue === 5 && (
               <CardContent sx={{ p: 3 }}>
-                <DatabaseResetSection />
+                {/* TEMPORARILY DISABLED - DatabaseResetSection needs migration to Dexie */}
+                {/* <DatabaseResetSection /> */}
+                <Typography variant="h6">قريباً - قيد التطوير</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  قسم صيانة قاعدة البيانات سيكون متاحاً قريباً
+                </Typography>
               </CardContent>
             )}
           </Card>

@@ -162,22 +162,6 @@ db.version(4).stores({
       created_by: 'system'
     });
   }
-
-  // Add IQD as secondary currency if not exists
-  const iqdExists = currencies.some(c => c.code === 'IQD');
-  if (!iqdExists) {
-    await tx.table('currencies').add({
-      code: 'IQD',
-      name_ar: 'دينار عراقي',
-      name_en: 'Iraqi Dinar',
-      symbol: 'د.ع',
-      exchange_rate: 0.00076, // 1 IQD = 0.00076 USD (1 USD = ~1310 IQD)
-      is_primary: 0,
-      is_active: 0, // Inactive by default, user can activate
-      created_at: new Date().toISOString(),
-      created_by: 'system'
-    });
-  }
 });
 
 // Encryption key (should be env variable in production)
@@ -268,13 +252,7 @@ export const initializeDatabase = async () => {
       { name: 'بطاقة', active: true },
     ]);
 
-    // Add default currency
-    await db.currencies.add({
-      code: 'IQD',
-      name: 'دينار عراقي',
-      symbol: 'IQD',
-      rate: 1,
-    });
+    // Note: Currencies (USD, SYP) are added in version 4 migration
 
     // Add default expense categories
     await db.expense_categories.bulkAdd([

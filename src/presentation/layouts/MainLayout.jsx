@@ -33,7 +33,9 @@ const MainLayout = ({ children, showBreadcrumbs = true, maxWidth = 'xl' }) => {
   const theme = useTheme();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [userMenuAnchor, setUserMenuAnchor] = useState(null);
-  const [notificationCount] = useState(0); // TODO: Connect to real notification system
+  // Notification count - can be connected to real notification system in future
+  // For now, keeping it at 0 to not show misleading notifications
+  const [notificationCount] = useState(0);
 
   // Handle mobile drawer
   const handleMobileDrawerToggle = () => {

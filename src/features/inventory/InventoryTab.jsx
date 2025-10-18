@@ -35,6 +35,8 @@ import { usePrint } from '@shared/hooks/usePrint';
 import { generateBatchPDF } from '@services/pdf/templates/batchPDF';
 
 import logger from '@services/logger';
+import batchesRepository from '@data/repositories/BatchesRepository';
+import sheetsRepository from '@data/repositories/SheetsRepository';
 import {
   getAllSheets,
   addSheetWithBatch,
@@ -1011,23 +1013,21 @@ export default function InventoryTab() {
 
     setLoading(true);
     try {
-      // TODO: Implement deleteBatch
-      // const result = deleteBatch(selectedBatch.id);
-      // if (result.success) {
-      //   setSuccess('تم حذف الدفعة بنجاح');
-      //   setTimeout(() => setSuccess(''), 3000);
-      //   setOpenBatchViewDialog(false);
-      //   const list = getBatchesBySheetId(selectedSheet.id);
-      //   setBatches(list);
-      //   refreshAll();
-      // } else {
-      //   setError('فشل حذف الدفعة: ' + result.error);
-      // }
-      setError('وظيفة حذف الدفعة غير متاحة حالياً');
+      // Import batchesRepository at the top of the file if not already imported
+      const result = await batchesRepository.delete(selectedBatch.id);
+      if (result) {
+        setSuccess('تم حذف الدفعة بنجاح');
+        setTimeout(() => setSuccess(''), 3000);
+        setOpenBatchViewDialog(false);
+        const list = await getBatchesBySheetId(selectedSheet.id);
+        setBatches(list);
+        refreshAll();
+      }
     } catch (err) {
-      setError('حدث خطأ: ' + err.message);
+      setError('فشل حذف الدفعة: ' + (err.message || 'خطأ غير معروف'));
     } finally {
       setLoading(false);
+      closeConfirm();
     }
   };
 
@@ -1043,21 +1043,18 @@ export default function InventoryTab() {
 
     setLoading(true);
     try {
-      // TODO: Implement deleteSheet
-      // const result = deleteSheet(selectedSheet.id);
-      // if (result.success) {
-      //   setSuccess('تم حذف الصفيحة بنجاح');
-      //   setTimeout(() => setSuccess(''), 3000);
-      //   setOpenBatchesDialog(false);
-      //   refreshAll();
-      // } else {
-      //   setError('فشل حذف الصفيحة: ' + result.error);
-      // }
-      setError('وظيفة حذف الصفيحة غير متاحة حالياً');
+      const result = await sheetsRepository.delete(selectedSheet.id);
+      if (result) {
+        setSuccess('تم حذف الصفيحة بنجاح');
+        setTimeout(() => setSuccess(''), 3000);
+        setOpenBatchesDialog(false);
+        refreshAll();
+      }
     } catch (err) {
-      setError('حدث خطأ: ' + err.message);
+      setError('فشل حذف الصفيحة: ' + (err.message || 'خطأ غير معروف'));
     } finally {
       setLoading(false);
+      closeConfirm();
     }
   };
 

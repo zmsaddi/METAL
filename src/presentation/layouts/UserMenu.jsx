@@ -84,8 +84,9 @@ const UserMenu = ({ anchorEl, onClose }) => {
   };
 
   const handleHelp = () => {
-    // TODO: Open help documentation
-    logger.info('Help clicked');
+    // Open help documentation in new tab
+    window.open('https://github.com/your-org/metal-sheets-docs', '_blank', 'noopener,noreferrer');
+    logger.info('Help documentation opened');
     onClose();
   };
 

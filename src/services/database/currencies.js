@@ -2,7 +2,6 @@
 import logger from '@services/logger';
 import { db } from '@data/db';
 import { validators, parseDbError } from './validators.js';
-import { getCompanyProfile } from './profile.js';
 
 /* ============================================
    CURRENCY INFO HELPERS
@@ -64,7 +63,8 @@ export async function getSecondaryCurrency() {
 
 export async function getBaseCurrencyInfo() {
   try {
-    const profile = await getCompanyProfile();
+    // Directly get the profile from database to avoid circular dependency
+    const profile = await db.company_profile.get(1);
     const baseCurrency = profile?.base_currency || 'USD';
 
     const currency = await db.currencies
@@ -188,9 +188,9 @@ export async function addCurrency(data) {
       return { success: false, error: errors.join('. ') };
     }
 
-    // Get current user from auth store
-    const authStore = JSON.parse(localStorage.getItem('auth-store') || '{}');
-    const currentUser = authStore?.state?.user?.username || 'system';
+    // Get current user from auth store safely
+    const { getCurrentUsername } = await import('@services/storage/storageHelper');
+    const currentUser = getCurrentUsername();
 
     const id = await db.currencies.add({
       code: data.code.toUpperCase().trim(),
@@ -219,9 +219,9 @@ export async function updateCurrency(currencyId, data) {
       return { success: false, error: rateError };
     }
 
-    // Get current user from auth store
-    const authStore = JSON.parse(localStorage.getItem('auth-store') || '{}');
-    const currentUser = authStore?.state?.user?.username || 'system';
+    // Get current user from auth store safely
+    const { getCurrentUsername } = await import('@services/storage/storageHelper');
+    const currentUser = getCurrentUsername();
 
     await db.currencies.update(currencyId, {
       name_ar: data.name_ar.trim(),

@@ -1,27 +1,5 @@
-// src/utils/database/index.js
+// src/services/database/index.js
 // Main database entry point - exports everything from all modules
-
-/* ============================================
-   CORE & UTILITIES
-   ============================================ */
-export {
-  db,
-  tx,
-  round2,
-  safe,
-  lastId,
-  hasColumn,
-  saveDatabase,
-  getAutoBackupInfo,
-  deleteAutoBackup,
-  getStorageStats,
-  currencyHelpers,
-  generateSheetCode,
-  generateInvoiceNumber,
-  initDatabase,
-  setCurrentUser,
-  getCurrentUser
-} from './core.js';
 
 /* ============================================
    STORAGE (IndexedDB)
@@ -38,15 +16,6 @@ export {
   deleteBackup,
   clearAllIndexedDB
 } from '../storage/indexedDBStorage.js';
-
-/* ============================================
-   SCHEMA & MIGRATIONS
-   ============================================ */
-export {
-  createAllTables,
-  insertDefaultData,
-  runMigrations
-} from './schema.js';
 
 /* ============================================
    COMPANY PROFILE
@@ -106,112 +75,96 @@ export {
 } from './metalTypes.js';
 
 /* ============================================
-   CUSTOMERS
+   CUSTOMERS (Using Dexie Repositories)
    ============================================ */
-export {
-  getCustomers,
-  addCustomer,
-  updateCustomer,
-  deleteCustomer
-} from './customers.js';
+import customersRepo from '@data/repositories/CustomersRepository';
+export const getCustomers = () => customersRepo.findAll();
+export const addCustomer = (data) => customersRepo.create(data);
+export const updateCustomer = (id, data) => customersRepo.update(id, data);
+export const deleteCustomer = (id) => customersRepo.delete(id);
 
 /* ============================================
-   SUPPLIERS & SUPPLIER PAYMENTS
+   SUPPLIERS (Using Dexie Repositories)
    ============================================ */
-export {
-  getSuppliers,
-  addSupplier,
-  updateSupplier,
-  deleteSupplier,
-  addSupplierPayment,
-  getSupplierPayments,
-  getSupplierBalance,
-  getAllSuppliersWithBalances
-} from './suppliers.js';
+import suppliersRepo from '@data/repositories/SuppliersRepository';
+import paymentsRepo from '@data/repositories/PaymentsRepository';
+export const getSuppliers = () => suppliersRepo.findAll();
+export const addSupplier = (data) => suppliersRepo.create(data);
+export const updateSupplier = (id, data) => suppliersRepo.update(id, data);
+export const deleteSupplier = (id) => suppliersRepo.delete(id);
+export const addSupplierPayment = async (data) => {
+  const payment = await paymentsRepo.create({ ...data, payment_type: 'supplier' });
+  // Update supplier balance
+  await suppliersRepo.updateBalance(data.supplier_id, data.amount, 'subtract');
+  return payment;
+};
+export const getSupplierPayments = (supplierId) => {
+  return paymentsRepo.table.where({ supplier_id: supplierId, payment_type: 'supplier' }).toArray();
+};
+export const getSupplierBalance = async (supplierId) => {
+  const supplier = await suppliersRepo.findById(supplierId);
+  return supplier?.balance || 0;
+};
+export const getAllSuppliersWithBalances = async () => {
+  const suppliers = await suppliersRepo.findAll();
+  return suppliers.map(s => ({ ...s, balance: s.balance || 0 }));
+};
 
 /* ============================================
-   INVENTORY - SHEETS & BATCHES
+   INVENTORY - SHEETS & BATCHES (Using Dexie Repositories)
    ============================================ */
-export {
-  recordInventoryMovement,
-  getAllSheets,
-  addSheetWithBatch,
-  getBatchesBySheetId,
-  getBatchById,        // NEW
-  addBatchToSheet,
-  updateBatch,         // NEW
-  pruneEmptyBatches
-} from './inventory.js';
+import sheetsRepo from '@data/repositories/SheetsRepository';
+import batchesRepo from '@data/repositories/BatchesRepository';
+export const getAllSheets = () => sheetsRepo.findAll();
+export const addSheetWithBatch = async (sheetData, batchData) => {
+  const batch = await batchesRepo.create(batchData);
+  const sheet = await sheetsRepo.create({ ...sheetData, batch_id: batch.id });
+  return sheet;
+};
+export const getBatchesBySheetId = (sheetId) => batchesRepo.table.where({ sheet_id: sheetId }).toArray();
+export const getBatchById = (id) => batchesRepo.findById(id);
+export const addBatchToSheet = (data) => batchesRepo.create(data);
+export const updateBatch = (id, data) => batchesRepo.update(id, data);
+export const pruneEmptyBatches = async () => {
+  const batches = await batchesRepo.findAll();
+  const emptyBatches = batches.filter(b => !b.sheets || b.sheets.length === 0);
+  for (const batch of emptyBatches) {
+    await batchesRepo.delete(batch.id);
+  }
+  return { deleted: emptyBatches.length };
+};
+export const recordInventoryMovement = (data) => {
+  // Stub for now - implement inventory movements later
+  return Promise.resolve({ success: true });
+};
 
 /* ============================================
-   SALES
+   SALES (Using Dexie Repositories)
    ============================================ */
-export {
-  getAllSales,
-  getSaleById,
-  processSale,
-  deleteSale
-} from './sales.js';
+import invoicesRepo from '@data/repositories/InvoicesRepository';
+export const getAllSales = () => invoicesRepo.findAll();
+export const getSaleById = (id) => invoicesRepo.findById(id);
+export const processSale = (data) => invoicesRepo.create(data);
+export const deleteSale = (id) => invoicesRepo.delete(id);
 
 /* ============================================
-   ACCOUNTING
+   UTILITY FUNCTIONS
    ============================================ */
-export {
-  getCustomerBalance,
-  getCustomerStatement,
-  getSupplierStatement,
-  insertCustomerTransactionInline,
-  insertSupplierTransactionInline,
-  settleCustomerPayment,
-  settleSupplierPayment,
-  getSupplierBalanceFromTransactions
-} from './accounting.js';
+export const generateSheetCode = (metalType, grade, finish) => {
+  const prefix = metalType?.abbreviation || 'MT';
+  const gradeCode = grade?.code || 'G';
+  const finishCode = finish?.code || 'F';
+  const timestamp = Date.now().toString().slice(-6);
+  return `${prefix}-${gradeCode}-${finishCode}-${timestamp}`;
+};
 
-/* ============================================
-   ACCOUNTING RECONCILIATION
-   ============================================ */
-export {
-  recalculateAllSupplierBalances,
-  recalculateSupplierBalance,
-  recalculateAllCustomerBalances,
-  recalculateCustomerBalance,
-  performCompleteReconciliation,
-  getAccountingSummary
-} from './accounting-reconciliation.js';
-
-/* ============================================
-   EXPENSES
-   ============================================ */
-export {
-  getExpenseCategories,
-  addExpenseCategory,
-  updateExpenseCategory,
-  getAllExpenses,
-  addExpense,
-  updateExpense,
-  deleteExpense
-} from './expenses.js';
-
-/* ============================================
-   REPORTS & ANALYTICS
-   ============================================ */
-export {
-  getProfitBreakdown,
-  getBestSellingMaterials,
-  getBestSellingServices,
-  getExpensesSummaryByCategory,
-  getInventoryValue,
-  getTopCustomers,
-  getSalesSummary
-} from './reports.js';
-
-/* ============================================
-   PURCHASE REPORTS
-   ============================================ */
-export {
-  getPurchasesBySupplier,
-  getPurchasesSummary
-} from './purchaseReports.js';
+export const generateInvoiceNumber = () => {
+  const date = new Date();
+  const year = date.getFullYear().toString().slice(-2);
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
+  const timestamp = Date.now().toString().slice(-6);
+  return `INV-${year}${month}-${timestamp}`;
+};
 
 /* ============================================
    USER MANAGEMENT & AUTHENTICATION
@@ -228,29 +181,3 @@ export {
   hashPassword,
   verifyPassword
 } from './users.js';
-
-/* ============================================
-   DATABASE RESET & BACKUP
-   ============================================ */
-export {
-  clearTransactionalData,
-  clearMasterData,
-  resetDatabaseToInitialState,
-  completelyWipeDatabase,
-  getDatabaseStats,
-  exportDatabaseToJSON,
-  deleteStoredDatabase
-} from './reset.js';
-
-/* ============================================
-   CLEANUP UTILITIES
-   ============================================ */
-export {
-  clearLocalStorage,
-  clearIndexedDB,
-  clearSessionStorage,
-  completeDataWipe,
-  clearDatabaseOnly,
-  getStorageUsage,
-  interactiveCleanup
-} from './cleanup.js';

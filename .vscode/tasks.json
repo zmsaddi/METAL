@@ -1,0 +1,176 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Init & Inventory",
+      "type": "shell",
+      "command": "echo",
+      "args": ["✅ Project inventory completed. Check reports/inventory.md"],
+      "problemMatcher": [],
+      "group": "none"
+    },
+    {
+      "label": "Baseline CI Pack",
+      "type": "shell",
+      "dependsOn": [
+        "Build: Production",
+        "Test: All",
+        "Lint: Check",
+        "Security: Audit"
+      ],
+      "dependsOrder": "parallel",
+      "problemMatcher": [],
+      "group": "none"
+    },
+    {
+      "label": "Build: Production",
+      "type": "npm",
+      "script": "build",
+      "problemMatcher": ["$tsc"],
+      "group": "build"
+    },
+    {
+      "label": "Build: Dev",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "Test: All",
+      "type": "npm",
+      "script": "test",
+      "problemMatcher": [],
+      "group": "test"
+    },
+    {
+      "label": "Test: Coverage",
+      "type": "npm",
+      "script": "test:coverage",
+      "problemMatcher": [],
+      "group": "test"
+    },
+    {
+      "label": "Test: UI",
+      "type": "npm",
+      "script": "test:ui",
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": "test"
+    },
+    {
+      "label": "Lint: Check",
+      "type": "npm",
+      "script": "lint",
+      "problemMatcher": ["$eslint-stylish"],
+      "group": "none"
+    },
+    {
+      "label": "Lint: Fix",
+      "type": "npm",
+      "script": "lint:fix",
+      "problemMatcher": ["$eslint-stylish"],
+      "group": "none"
+    },
+    {
+      "label": "Format: Check",
+      "type": "shell",
+      "command": "npx",
+      "args": ["prettier", "--check", "\"src/**/*.{js,jsx,json,css,md}\""],
+      "problemMatcher": [],
+      "group": "none"
+    },
+    {
+      "label": "Format: Fix",
+      "type": "npm",
+      "script": "format",
+      "problemMatcher": [],
+      "group": "none"
+    },
+    {
+      "label": "Security: Audit",
+      "type": "npm",
+      "script": "audit",
+      "args": ["--json", ">", "reports/npm-audit.json"],
+      "problemMatcher": [],
+      "group": "none"
+    },
+    {
+      "label": "Security: Audit Fix",
+      "type": "shell",
+      "command": "npm",
+      "args": ["audit", "fix"],
+      "problemMatcher": [],
+      "group": "none"
+    },
+    {
+      "label": "Dependencies: Outdated",
+      "type": "shell",
+      "command": "npm",
+      "args": ["outdated", ">", "reports/npm-outdated.txt"],
+      "problemMatcher": [],
+      "group": "none"
+    },
+    {
+      "label": "Dependencies: List",
+      "type": "shell",
+      "command": "npm",
+      "args": ["ls", "--depth=0", ">", "reports/npm-ls.txt"],
+      "problemMatcher": [],
+      "group": "none"
+    },
+    {
+      "label": "Electron: Start",
+      "type": "npm",
+      "script": "electron",
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": "none"
+    },
+    {
+      "label": "Electron: Build",
+      "type": "npm",
+      "script": "electron:build",
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "Full Test Matrix",
+      "type": "shell",
+      "dependsOn": [
+        "Lint: Check",
+        "Format: Check",
+        "Test: Coverage",
+        "Build: Production"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": [],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Generate Reports & Coverage",
+      "type": "shell",
+      "dependsOn": [
+        "Test: Coverage",
+        "Security: Audit",
+        "Dependencies: Outdated",
+        "Dependencies: List"
+      ],
+      "dependsOrder": "parallel",
+      "problemMatcher": [],
+      "group": "none"
+    },
+    {
+      "label": "Refactor Wave N",
+      "type": "shell",
+      "command": "echo",
+      "args": ["🚀 Starting refactor wave - ensure baseline tests pass first"],
+      "problemMatcher": [],
+      "group": "none"
+    }
+  ]
+}

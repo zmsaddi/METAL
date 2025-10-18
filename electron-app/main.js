@@ -1,46 +1,19 @@
 /*
- * Electron main process — hardened & Vite-friendly (ES Modules)
+ * Electron main process — ESM version for Electron v22+
  */
-import { app, BrowserWindow, shell, ipcMain } from 'electron';
+import electron from 'electron';
+import path from 'path';
 import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const { app, BrowserWindow, shell, ipcMain } = electron;
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow;
-const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
-
-// IPC Handlers
-ipcMain.handle('app:getVersion', () => app.getVersion());
-
-ipcMain.handle('app:openExternal', async (_event, url) => {
-  if (typeof url === 'string' && (url.startsWith('http:') || url.startsWith('https:'))) {
-    await shell.openExternal(url);
-    return true;
-  }
-  return false;
-});
-
-// On Windows, set a stable AppUserModelID
-if (process.platform === 'win32') {
-  app.setAppUserModelId('MetalSheetsManager');
-}
-
-// Prevent multiple instances
-const gotTheLock = app.requestSingleInstanceLock();
-if (!gotTheLock) {
-  app.quit();
-} else {
-  app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
-    }
-  });
-}
 
 function createWindow() {
+  // Better development detection - check multiple conditions
+  const isDev = !app.isPackaged || process.argv.includes('--dev') || process.env.NODE_ENV === 'development';
+
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -49,14 +22,14 @@ function createWindow() {
     show: false,
     title: 'نظام إدارة الصفائح المعدنية',
     backgroundColor: '#ffffff',
-    icon: join(__dirname, '../public/icon.png'),
+    icon: path.join(__dirname, '../public/icon.png'),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: false,
       webSecurity: true,
       spellcheck: false,
-      preload: join(__dirname, 'preload.cjs'),  // ← HERE
+      preload: path.join(__dirname, 'preload.cjs'),
     },
   });
 
@@ -66,7 +39,7 @@ function createWindow() {
     mainWindow.loadURL('http://localhost:5173');
     mainWindow.webContents.openDevTools({ mode: 'detach' });
   } else {
-    mainWindow.loadFile(join(__dirname, '../dist/index.html'));
+    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 
   mainWindow.setMenuBarVisibility(false);
@@ -92,7 +65,39 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  // On Windows, set a stable AppUserModelID
+  if (process.platform === 'win32') {
+    app.setAppUserModelId('MetalSheetsManager');
+  }
+
+  // Prevent multiple instances
+  const gotTheLock = app.requestSingleInstanceLock();
+  if (!gotTheLock) {
+    app.quit();
+    return;
+  }
+
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  // IPC Handlers
+  ipcMain.handle('app:getVersion', () => app.getVersion());
+
+  ipcMain.handle('app:openExternal', async (_event, url) => {
+    if (typeof url === 'string' && (url.startsWith('http:') || url.startsWith('https:'))) {
+      await shell.openExternal(url);
+      return true;
+    }
+    return false;
+  });
+
+  createWindow();
+});
 
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
